@@ -1,8 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use serial_test::serial;
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EnvInfo {
     pub steam_paths: Vec<String>,
@@ -11,22 +8,32 @@ pub struct EnvInfo {
     pub appdata_dir: String,
 }
 
-#[tauri::command]
-pub fn detect_environment() -> Result<EnvInfo, String> {
-    let home = std::env::var("USERPROFILE")
-        .or_else(|_| std::env::var("HOME"))
+fn detect_environment_with<F>(get_var: F, steam_paths: Vec<String>) -> EnvInfo
+where
+    F: Fn(&str) -> Option<String>,
+{
+    let home = get_var("USERPROFILE")
+        .or_else(|| get_var("HOME"))
         .unwrap_or_default();
 
-    let appdata = std::env::var("APPDATA")
-        .or_else(|_| std::env::var("HOME").map(|h| format!("{}/.config", h)))
+    let appdata = get_var("APPDATA")
+        .or_else(|| get_var("HOME").map(|h| format!("{}/.config", h)))
         .unwrap_or_default();
 
-    Ok(EnvInfo {
-        steam_paths: detect_steam_paths(),
+    EnvInfo {
+        steam_paths,
         platform: std::env::consts::OS.to_string(),
         home_dir: home,
         appdata_dir: appdata,
-    })
+    }
+}
+
+#[tauri::command]
+pub fn detect_environment() -> Result<EnvInfo, String> {
+    Ok(detect_environment_with(
+        |key| std::env::var(key).ok(),
+        detect_steam_paths(),
+    ))
 }
 
 #[cfg(target_os = "windows")]
@@ -116,19 +123,21 @@ mod tests {
     #[test]
     fn test_detect_environment_with_custom_home() {
         let custom = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-        let original = std::env::var(custom).ok();
         let test_path = "/tmp/tst_omnicraft_custom_home";
 
-        std::env::set_var(custom, test_path);
-        let result = detect_environment();
+        // 通过注入的环境读取器提供独立输入，不修改进程级环境变量，
+        // 避免并行测试相互干扰（#1088）。
+        let env = detect_environment_with(
+            |key| {
+                if key == custom {
+                    Some(test_path.to_string())
+                } else {
+                    None
+                }
+            },
+            Vec::new(),
+        );
 
-        // Restore before asserting so cleanup always runs
-        match original {
-            Some(val) => std::env::set_var(custom, val),
-            None => std::env::remove_var(custom),
-        }
-
-        let env = result.expect("detect_environment should return Ok");
         assert!(
             env.home_dir.contains("tst_omnicraft_custom_home"),
             "home_dir should reflect the custom path, got: {}",
@@ -138,48 +147,23 @@ mod tests {
 
     #[test]
     fn test_detect_environment_handles_empty_vars() {
-        let home_key = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-        let orig_home = std::env::var(home_key).ok();
-        let orig_home_alt = if cfg!(windows) { std::env::var("HOME").ok() } else { None };
-        let orig_appdata = std::env::var("APPDATA").ok();
-
         // Remove both HOME and USERPROFILE so detect_environment hits unwrap_or_default
-        std::env::remove_var(home_key);
-        if cfg!(windows) {
-            std::env::remove_var("HOME");
-        }
-        std::env::remove_var("APPDATA");
+        let env = detect_environment_with(|_| None, Vec::new());
 
-        let result = detect_environment();
-
-        // Restore before asserting
-        match orig_home {
-            Some(val) => std::env::set_var(home_key, val),
-            None => std::env::remove_var(home_key),
-        }
-        if cfg!(windows) {
-            match orig_home_alt {
-                Some(val) => std::env::set_var("HOME", val),
-                None => std::env::remove_var("HOME"),
-            }
-        }
-        match orig_appdata {
-            Some(val) => std::env::set_var("APPDATA", val),
-            None => std::env::remove_var("APPDATA"),
-        }
-
-        assert!(result.is_ok(), "detect_environment should return Ok even with empty vars");
-        let env = result.unwrap();
         // home_dir should fall back to empty string, not cause an error
         assert_eq!(
             env.home_dir, "",
             "home_dir should be empty when HOME/USERPROFILE are unset, got: {}",
             env.home_dir,
         );
+        assert_eq!(
+            env.appdata_dir, "",
+            "appdata_dir should be empty when APPDATA/HOME are unset, got: {}",
+            env.appdata_dir,
+        );
     }
 
     #[test]
-    #[serial]
     fn test_detect_environment_steam_paths_is_vec() {
         let result = detect_environment();
         assert!(result.is_ok(), "detect_environment should return Ok");
