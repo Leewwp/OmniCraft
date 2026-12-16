@@ -10,14 +10,19 @@ use std::collections::HashMap;
 
 #[test]
 fn bool_map_key_error_message_is_valid_utf8() {
+    // Pins the RUSTSEC-2026-0659 fix: deserializing a bool map key must not
+    // consume the first byte of the key string before parsing it. On 1.0.154
+    // the map-key bool deserializer used `next_char()` instead of `peek()`,
+    // dropping the leading UTF-8 byte (0xC3) of "é" and producing an error
+    // message containing invalid UTF-8 (0xA9) instead of the full key "éx".
+    // The fixed version reports the complete, valid UTF-8 key in the type error.
     let json = "{\"\u{e9}x\":1}";
     let err = serde_json::from_str::<HashMap<bool, i32>>(json)
         .expect_err("non-boolean map key must be rejected")
         .to_string();
-    assert!(
-        std::str::from_utf8(err.as_bytes()).is_ok(),
-        "error message must be valid UTF-8: {:?}",
-        err.as_bytes()
+    assert_eq!(
+        err, "invalid type: string \"éx\", expected a boolean at line 1 column 6",
+        "bool map key error must preserve and report the full UTF-8 key"
     );
 }
 

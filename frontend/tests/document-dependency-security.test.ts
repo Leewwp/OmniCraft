@@ -141,37 +141,45 @@ function extractZip(extract: (options: { path: string }) => Writable, zip: Buffe
   });
 }
 
-test("unzipper blocks sibling-prefix zip-slip write outside extraction root", async () => {
-  const unzipper = require("unzipper") as {
-    Extract: (options: { path: string }) => Writable;
-  };
-  const root = mkdtempSync(path.join(tmpdir(), "omnicraft-unzipper-slip-"));
+type UnzipperModule = {
+  Extract: (options: { path: string }) => Writable;
+};
+
+function loadUnzipper(): UnzipperModule {
+  return require("unzipper") as UnzipperModule;
+}
+
+async function withExtractionRoot(
+  prefix: string,
+  run: (root: string, destination: string) => Promise<void>,
+): Promise<void> {
+  const root = mkdtempSync(path.join(tmpdir(), prefix));
   try {
     const destination = path.join(root, "dest");
     mkdirSync(destination);
+    await run(root, destination);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("unzipper blocks sibling-prefix zip-slip write outside extraction root", async () => {
+  const unzipper = loadUnzipper();
+  await withExtractionRoot("omnicraft-unzipper-slip-", async (root, destination) => {
     const zip = buildSingleEntryZip("../dest-evil/escaped.txt", "pwned");
     await extractZip((options) => unzipper.Extract(options), zip, destination);
     const escaped = path.join(root, "dest-evil", "escaped.txt");
     assert.equal(existsSync(escaped), false, "zip entry must not escape into a sibling prefix directory");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  });
 });
 
 test("unzipper still extracts legitimate entries inside extraction root", async () => {
-  const unzipper = require("unzipper") as {
-    Extract: (options: { path: string }) => Writable;
-  };
-  const root = mkdtempSync(path.join(tmpdir(), "omnicraft-unzipper-ok-"));
-  try {
-    const destination = path.join(root, "dest");
-    mkdirSync(destination);
+  const unzipper = loadUnzipper();
+  await withExtractionRoot("omnicraft-unzipper-ok-", async (_root, destination) => {
     const zip = buildSingleEntryZip("nested/ok.txt", "hello");
     await extractZip((options) => unzipper.Extract(options), zip, destination);
     assert.equal(readFileSync(path.join(destination, "nested", "ok.txt"), "utf8"), "hello");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  });
 });
 
 test("ExcelJS reads and writes xlsx roundtrip with overridden transitive deps", async () => {
