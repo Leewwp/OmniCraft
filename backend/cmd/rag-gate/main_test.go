@@ -177,17 +177,18 @@ func TestRunRefusalReportJSONOutput(t *testing.T) {
 			Cases           int    `json:"cases"`
 		} `json:"source"`
 		Splits []struct {
-			Split                string              `json:"split"`
-			Cases                int                 `json:"cases"`
-			Invalid              int                 `json:"invalid"`
-			Answerable           int                 `json:"answerable"`
-			Unanswerable         int                 `json:"unanswerable"`
-			AnsweredAnswerable   int                 `json:"answered_answerable"`
-			RefusedAnswerable    int                 `json:"refused_answerable"`
-			AnsweredUnanswerable int                 `json:"answered_unanswerable"`
-			RefusedUnanswerable  int                 `json:"refused_unanswerable"`
-			Rates                map[string]*float64 `json:"rates"`
-			NotComputable        []string            `json:"not_computable"`
+			Split                string                     `json:"split"`
+			Cases                int                        `json:"cases"`
+			Invalid              int                        `json:"invalid"`
+			Answerable           int                        `json:"answerable"`
+			Unanswerable         int                        `json:"unanswerable"`
+			AnsweredAnswerable   int                        `json:"answered_answerable"`
+			RefusedAnswerable    int                        `json:"refused_answerable"`
+			AnsweredUnanswerable int                        `json:"answered_unanswerable"`
+			RefusedUnanswerable  int                        `json:"refused_unanswerable"`
+			Cells                []rageval.RefusalCellCount `json:"cells"`
+			Rates                map[string]*float64        `json:"rates"`
+			NotComputable        []string                   `json:"not_computable"`
 		} `json:"splits"`
 		Anomalies []any `json:"anomalies"`
 	}
@@ -229,6 +230,20 @@ func TestRunRefusalReportJSONOutput(t *testing.T) {
 			got.Rates["unanswerable_non_refusal_rate"] == nil {
 			t.Fatalf("split %s rates = %v", got.Split, got.Rates)
 		}
+		wantCells := []rageval.RefusalCellCount{
+			{Cell: "answered_answerable", Count: w.aa},
+			{Cell: "refused_answerable", Count: w.ra},
+			{Cell: "answered_unanswerable", Count: w.au},
+			{Cell: "refused_unanswerable", Count: w.ru},
+		}
+		if len(got.Cells) != len(wantCells) {
+			t.Fatalf("split %s cells = %+v, want %+v", got.Split, got.Cells, wantCells)
+		}
+		for j := range wantCells {
+			if got.Cells[j] != wantCells[j] {
+				t.Fatalf("split %s cell %d = %+v, want %+v", got.Split, j, got.Cells[j], wantCells[j])
+			}
+		}
 	}
 	if report.Anomalies == nil || len(report.Anomalies) != 0 {
 		t.Fatalf("anomalies = %#v, want empty array", report.Anomalies)
@@ -269,6 +284,15 @@ func TestRunRefusalReportInvalidInputExitsNonZeroWithoutSuccessMarker(t *testing
 		SourceLabel:     "synthetic-test",
 		Cases:           []rageval.PRGateCaseRow{dup, dup},
 	})
+	unknownSplitPath := writeTempSnapshot(t, rageval.PRGateSnapshot{
+		SnapshotVersion: 1,
+		Kind:            "rag-pr-gate-snapshot",
+		DatasetChecksum: "sha256:synthetic",
+		SourceLabel:     "synthetic-test",
+		Cases: []rageval.PRGateCaseRow{
+			validRowForCLI("holdout", "holdout", "body_evidence", "answered", "grounded_content"),
+		},
+	})
 
 	for _, tc := range []struct {
 		name string
@@ -276,6 +300,8 @@ func TestRunRefusalReportInvalidInputExitsNonZeroWithoutSuccessMarker(t *testing
 	}{
 		{"human", []string{"-refusal-report", "-snapshot", dupPath}},
 		{"json", []string{"-refusal-report", "-json", "-snapshot", dupPath}},
+		{"unknown split human", []string{"-refusal-report", "-snapshot", unknownSplitPath}},
+		{"unknown split json", []string{"-refusal-report", "-json", "-snapshot", unknownSplitPath}},
 		{"missing file", []string{"-refusal-report", "-snapshot", filepath.Join(t.TempDir(), "absent.json")}},
 		{"unknown flag", []string{"-refusal-report", "-no-such-flag"}},
 	} {
@@ -288,7 +314,7 @@ func TestRunRefusalReportInvalidInputExitsNonZeroWithoutSuccessMarker(t *testing
 			if bytes.Contains(stdout.Bytes(), []byte("PASS")) {
 				t.Fatalf("invalid input printed success marker:\n%s", stdout.String())
 			}
-			if tc.name != "human" && stdout.Len() != 0 {
+			if stdout.Len() != 0 {
 				t.Fatalf("failed mode wrote stdout: %q", stdout.String())
 			}
 			if stderr.Len() == 0 {
@@ -330,8 +356,8 @@ func TestRunRefusalReportDiagnosticsAndZeroDenominators(t *testing.T) {
 		"not_computable: unanswerable_non_refusal_rate, unanswerable_refusal_rate",
 		"unanswerable_non_refusal_rate n/a",
 		"anomalies (2):",
-		"case_key=bad-status split=dev field=answer_status value=mystery reason=unknown answer_status",
-		"case_key=bad-kind split=test field=answer_kind value=mystery reason=unknown answer_kind",
+		"case_key=bad-status split=dev field=answer_status value=<redacted> reason=unknown answer_status",
+		"case_key=bad-kind split=test field=answer_kind value=<redacted> reason=unknown answer_kind",
 	} {
 		if !bytes.Contains([]byte(out), []byte(want)) {
 			t.Fatalf("diagnostics output missing %q\noutput:\n%s", want, out)
@@ -348,14 +374,15 @@ func TestRunRefusalReportDiagnosticsAndZeroDenominators(t *testing.T) {
 	}
 	var report struct {
 		Splits []struct {
-			Split                string              `json:"split"`
-			Invalid              int                 `json:"invalid"`
-			AnsweredAnswerable   int                 `json:"answered_answerable"`
-			RefusedAnswerable    int                 `json:"refused_answerable"`
-			AnsweredUnanswerable int                 `json:"answered_unanswerable"`
-			RefusedUnanswerable  int                 `json:"refused_unanswerable"`
-			Rates                map[string]*float64 `json:"rates"`
-			NotComputable        []string            `json:"not_computable"`
+			Split                string                     `json:"split"`
+			Invalid              int                        `json:"invalid"`
+			AnsweredAnswerable   int                        `json:"answered_answerable"`
+			RefusedAnswerable    int                        `json:"refused_answerable"`
+			AnsweredUnanswerable int                        `json:"answered_unanswerable"`
+			RefusedUnanswerable  int                        `json:"refused_unanswerable"`
+			Cells                []rageval.RefusalCellCount `json:"cells"`
+			Rates                map[string]*float64        `json:"rates"`
+			NotComputable        []string                   `json:"not_computable"`
 		} `json:"splits"`
 		Anomalies []rageval.RefusalAnomaly `json:"anomalies"`
 	}
@@ -382,6 +409,129 @@ func TestRunRefusalReportDiagnosticsAndZeroDenominators(t *testing.T) {
 	}
 	if report.Anomalies[0].CaseKey != "bad-status" || report.Anomalies[1].CaseKey != "bad-kind" {
 		t.Fatalf("anomaly order/content = %+v", report.Anomalies)
+	}
+}
+
+func TestRunRefusalReportDoesNotEchoMalformedValues(t *testing.T) {
+	const (
+		pathLike   = "/Users/alice/private/notes/answer_text"
+		answerLike = "secret answer: the query terms and private context"
+	)
+	snapPath := writeTempSnapshot(t, rageval.PRGateSnapshot{
+		SnapshotVersion: 1,
+		Kind:            "rag-pr-gate-snapshot",
+		DatasetChecksum: "sha256:synthetic",
+		SourceLabel:     "synthetic-test",
+		Cases: []rageval.PRGateCaseRow{
+			validRowForCLI("path-status", "dev", "body_evidence", pathLike, "grounded_content"),
+			validRowForCLI("answer-kind", "dev", "body_evidence", "answered", answerLike),
+		},
+	})
+	for _, args := range [][]string{
+		{"-refusal-report", "-snapshot", snapPath},
+		{"-refusal-report", "-json", "-snapshot", snapPath},
+	} {
+		var stdout, stderr bytes.Buffer
+		code := run(args, &stdout, &stderr)
+		if code != 1 {
+			t.Fatalf("args %v exit code = %d, want 1; stderr = %s", args, code, stderr.String())
+		}
+		combined := stdout.String() + stderr.String()
+		for _, forbidden := range []string{pathLike, answerLike, "/Users/", "answer_text", "secret answer", "private context"} {
+			if bytes.Contains([]byte(combined), []byte(forbidden)) {
+				t.Fatalf("args %v leaked malformed value %q:\n%s", args, forbidden, combined)
+			}
+		}
+		isJSON := false
+		for _, arg := range args {
+			if arg == "-json" {
+				isJSON = true
+			}
+		}
+		if isJSON {
+			var report struct {
+				Anomalies []rageval.RefusalAnomaly `json:"anomalies"`
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+				t.Fatalf("decode json report: %v", err)
+			}
+			if len(report.Anomalies) != 2 {
+				t.Fatalf("json anomalies = %+v, want 2", report.Anomalies)
+			}
+			for _, a := range report.Anomalies {
+				if a.Value != "<redacted>" {
+					t.Fatalf("json anomaly value = %q, want redacted", a.Value)
+				}
+			}
+		} else if !bytes.Contains(stdout.Bytes(), []byte("value=<redacted>")) {
+			t.Fatalf("human output missing redacted marker:\n%s", stdout.String())
+		}
+		if bytes.Contains(stdout.Bytes(), []byte("PASS")) {
+			t.Fatalf("args %v printed success marker with invalid rows:\n%s", args, stdout.String())
+		}
+	}
+}
+
+func TestRunRefusalReportHonorsVerboseFlag(t *testing.T) {
+	// Human mode: the report table is verbose-only, but the success marker
+	// matches the legacy flag contract.
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"-refusal-report", "-verbose=false", "-snapshot", testSnapshotPath}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %s", code, stderr.String())
+	}
+	out := stdout.String()
+	if bytes.Contains([]byte(out), []byte("Offline stratified refusal report")) ||
+		bytes.Contains([]byte(out), []byte("split dev")) {
+		t.Fatalf("-verbose=false should suppress the human table:\n%s", out)
+	}
+	if !bytes.Contains([]byte(out), []byte("PASS: refusal report generated")) {
+		t.Fatalf("-verbose=false success marker missing:\n%s", out)
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("unexpected stderr: %s", stderr.String())
+	}
+
+	// JSON mode stays machine-readable regardless of -verbose.
+	var jsonOut, jsonErr bytes.Buffer
+	code = run([]string{"-refusal-report", "-json", "-verbose=false", "-snapshot", testSnapshotPath}, &jsonOut, &jsonErr)
+	if code != 0 {
+		t.Fatalf("json exit code = %d, stderr = %s", code, jsonErr.String())
+	}
+	if bytes.Contains(jsonOut.Bytes(), []byte("PASS")) || bytes.Contains(jsonOut.Bytes(), []byte("Offline stratified refusal report")) {
+		t.Fatalf("json mode mixed human output with -verbose=false:\n%s", jsonOut.String())
+	}
+	var decoded struct {
+		SchemaVersion string            `json:"schema_version"`
+		Splits        []json.RawMessage `json:"splits"`
+	}
+	if err := json.Unmarshal(jsonOut.Bytes(), &decoded); err != nil {
+		t.Fatalf("decode json with -verbose=false: %v", err)
+	}
+	if decoded.SchemaVersion != "rag-refusal-report-v1" || len(decoded.Splits) != 3 {
+		t.Fatalf("decoded json = %+v", decoded)
+	}
+
+	// Invalid rows still fail non-zero without a success marker.
+	badPath := writeTempSnapshot(t, rageval.PRGateSnapshot{
+		SnapshotVersion: 1,
+		Kind:            "rag-pr-gate-snapshot",
+		DatasetChecksum: "sha256:synthetic",
+		SourceLabel:     "synthetic-test",
+		Cases: []rageval.PRGateCaseRow{
+			validRowForCLI("bad-status", "dev", "body_evidence", "mystery", "grounded_content"),
+		},
+	})
+	var badOut, badErr bytes.Buffer
+	code = run([]string{"-refusal-report", "-verbose=false", "-snapshot", badPath}, &badOut, &badErr)
+	if code != 1 {
+		t.Fatalf("invalid rows exit code = %d, want 1; stderr = %s", code, badErr.String())
+	}
+	if bytes.Contains(badOut.Bytes(), []byte("PASS")) || bytes.Contains(badOut.Bytes(), []byte("split dev")) {
+		t.Fatalf("invalid rows with -verbose=false wrote unexpected stdout:\n%s", badOut.String())
+	}
+	if !bytes.Contains(badErr.Bytes(), []byte("FAIL: refusal report contains 1 invalid row(s)")) {
+		t.Fatalf("invalid rows missing failure diagnostic: %s", badErr.String())
 	}
 }
 

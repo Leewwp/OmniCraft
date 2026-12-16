@@ -2,11 +2,18 @@
 //
 // It reads a frozen snapshot of golden labels plus recorded retrieval/answer
 // outcomes (backend/testdata/rag_pr_gate_snapshot.jsonl) and asserts the
-// derived retrieval-layer ID metrics and refusal confusion matrix against
-// evals/thresholds.yaml. It makes no provider calls, needs no database and
-// finishes in milliseconds, so it is safe on every pull request.
+// derived retrieval-layer ID metrics and status-proxy refusal cells
+// (answerable/unanswerable by answered/refused) against evals/thresholds.yaml.
+// Those cells are turn-status proxies only: they are not answer correctness,
+// factual hallucination, or production effect. It makes no provider calls,
+// needs no database and finishes in milliseconds, so it is safe on every pull
+// request.
 //
-// Exit codes: 0 = all assertions hold, 1 = at least one violation,
+// With -refusal-report it emits the opt-in offline stratified refusal report
+// instead of evaluating thresholds.
+//
+// Exit codes: 0 = all assertions hold (or report generated with no invalid
+// rows), 1 = at least one violation or invalid report row,
 // 2 = usage or artifact error.
 package main
 
@@ -30,8 +37,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	snapshotPath := fs.String("snapshot", "testdata/rag_pr_gate_snapshot.jsonl", "frozen gate snapshot")
 	thresholdsPath := fs.String("thresholds", "../evals/thresholds.yaml", "threshold contract")
-	asJSON := fs.Bool("json", false, "emit metrics and violations as JSON")
-	verbose := fs.Bool("verbose", true, "print the metric table")
+	asJSON := fs.Bool("json", false, "emit machine-readable JSON (metrics/violations or refusal report)")
+	verbose := fs.Bool("verbose", true, "print the human-readable metric/report table")
 	refusalReport := fs.Bool("refusal-report", false, "emit the offline stratified refusal report (opt-in; does not evaluate gate thresholds)")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -42,23 +49,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	snap, err := rageval.LoadPRGateSnapshot(*snapshotPath)
 	if err != nil {
-		fmt.Fprintf(stderr, "rag-gate: %v\n", err)
-		return 2
+		return fail(stderr, err)
 	}
 	if *refusalReport {
 		report, err := rageval.BuildRefusalReport(snap)
 		if err != nil {
-			fmt.Fprintf(stderr, "rag-gate: %v\n", err)
-			return 2
+			return fail(stderr, err)
 		}
 		if *asJSON {
 			enc := json.NewEncoder(stdout)
 			enc.SetIndent("", "  ")
 			if err := enc.Encode(report); err != nil {
-				fmt.Fprintf(stderr, "rag-gate: encode json: %v\n", err)
-				return 2
+				return fail(stderr, fmt.Errorf("encode json: %w", err))
 			}
-		} else {
+		} else if *verbose {
 			writeRefusalReportHuman(stdout, report)
 		}
 		if len(report.Anomalies) > 0 {
@@ -73,8 +77,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	thresholds, err := rageval.LoadPRGateThresholds(*thresholdsPath)
 	if err != nil {
-		fmt.Fprintf(stderr, "rag-gate: %v\n", err)
-		return 2
+		return fail(stderr, err)
 	}
 
 	metrics := rageval.ComputePRGateMetrics(snap)
@@ -93,8 +96,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		if err := enc.Encode(out); err != nil {
-			fmt.Fprintf(stderr, "rag-gate: encode json: %v\n", err)
-			return 2
+			return fail(stderr, fmt.Errorf("encode json: %w", err))
 		}
 	} else if *verbose {
 		fmt.Fprintf(stdout, "PR eval gate — snapshot %q (%d cases, %s)\n\n",
@@ -124,6 +126,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintln(stdout, "\nPASS: all PR eval gate thresholds hold")
 	return 0
+}
+
+func fail(stderr io.Writer, err error) int {
+	fmt.Fprintf(stderr, "rag-gate: %v\n", err)
+	return 2
 }
 
 func shortChecksum(sum string) string {
