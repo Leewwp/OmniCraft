@@ -16,8 +16,8 @@
 # ── 修正后基线（196 条，label=sp22-e1-baseline-dev，hybrid=on / expansion=off /
 #    rerank=off）：
 #   context_recall_at_10 0.9605 | hit_rate_at_5 0.9539 | hit_rate_at_10 0.9605
-#   mrr 0.9138 | correct_answer_rate 0.9545 | over_refusal_rate 0.0455
-#   hallucination_rate 0.9000 | correct_refusal_rate 0.1000
+#   mrr 0.9138 | correct_answer_rate 0.9545（可答非拒答率）| over_refusal_rate 0.0455
+#   hallucination_rate 0.9000（不可答非拒答率）| correct_refusal_rate 0.1000
 #   （152/196 参与检索层指标，44 条期望集为空按定义跳过）
 #
 # 阈值策略（用户 2026-09-16 拍板「先门禁形态、后收紧」）：初值按伪影基线
@@ -25,10 +25,15 @@
 # 「修正基线 − 一档余量」，后续波动收紧依据 = E2 校准的重跑方差
 # （judge 侧 ±0.02，检索层同配置重跑为 0）。
 #
-# 注意 hallucination_rate 基线高达 0.90（20 个 no_answer 层用例里 18 个仍
-# 产出 grounded 答案）——这是 **已记录的观察项**（E1 报告 + E2 校准 na 层
-# 偏差 0.625 佐证），初值只做「不得比基线更差」的宽松上限，收紧与根因
-# 排查留给 SP-24 R3（拒答阈值）。
+# 指标语义提醒：旧键名保持兼容，但均为终态代理而非答案正确率/事实幻觉率，
+# 也不代表生产效果：correct_answer_rate = 可答非拒答率（answered_answerable /
+# answerable）；hallucination_rate = 不可答非拒答率（answered_unanswerable /
+# unanswerable）。不新增这批历史计数的质量阈值。
+#
+# 注意不可答非拒答率（旧键 hallucination_rate）基线高达 0.90（20 个
+# no_answer 层用例里 18 个终态非拒答）——这是 **已记录的观察项**（E1 报告 +
+# E2 校准 na 层偏差 0.625 佐证），初值只做「不得比基线更差」的宽松上限，
+# 收紧与根因排查留给 SP-24 R3（拒答阈值）。
 
 artifact_version: 1
 

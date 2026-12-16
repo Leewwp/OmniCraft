@@ -97,3 +97,125 @@ answer_relevancy 永不拦门（E2 校准结论）、应答桶 ≥150 防空跑�
 
 退出码 0 = PASS（可含观察告警）、1 = FAIL（逐项证据行）。PR 门禁
 （rag-gate）不读该段——两层门各管一层，设计如此。
+
+## 离线分层拒答报告（rag-gate -refusal-report，#1084/#1085）
+
+`backend/cmd/rag-gate` 的显式离线选项，从冻结快照复算 dev / test / overall
+的状态四格与分母；不需要凭证、模型、数据库或原始回答。默认调用（不带
+`-refusal-report`）的 JSON 键、阈值判定与退出语义保持不变；本模式只读快照，
+不读取也不评估 `evals/thresholds.yaml`，不改变默认门禁判定。
+
+### 指标语义（状态代理）
+
+- `correct_answer_rate`（旧 JSON 键）= **可答非拒答率** = `answered_answerable / answerable`；
+  新报告键名为 `answerable_non_refusal_rate`。
+- `hallucination_rate`（旧 JSON 键）= **不可答非拒答率** = `answered_unanswerable / unanswerable`；
+  新报告键名为 `unanswerable_non_refusal_rate`。
+- 拒答判定只来自快照终态字段：`layer == no_answer` 视为不可答；
+  `answer_status == no_evidence` 或 `answer_kind == no_evidence` 视为拒答。
+- 这是**状态代理**，不得解读为答案正确率、事实幻觉率，也不代表生产效果。
+- 历史计数不设永久质量阈值；生成层评测（`ragas_harness.py` /
+  `generation_gate.py`）与确定性快照门（`rag-gate`）保持分离。移除
+  `-refusal-report` 分支与本节即可回退，默认门行为不变。
+
+### 可复跑示例（仅用已跟踪快照）
+
+```bash
+cd backend
+# 人类可读：显示 source label/checksum、dev/test/overall 四格、速率、异常
+go run ./cmd/rag-gate -refusal-report -snapshot testdata/rag_pr_gate_snapshot.jsonl
+# 机器可读：纯 JSON（schema_version=rag-refusal-report-v1），无 PASS 行
+go run ./cmd/rag-gate -refusal-report -json -snapshot testdata/rag_pr_gate_snapshot.jsonl
+# 默认门禁（行为不变）
+go run ./cmd/rag-gate -snapshot testdata/rag_pr_gate_snapshot.jsonl -thresholds ../evals/thresholds.yaml
+```
+
+正例（已跟踪快照，label=`sp22-e1-baseline-dev`，checksum=
+`sha256:e98c09112f87cec9f3b4f93fa67a70de23e4d3d05d3e0defa82c36198f785814`）：
+dev 156 cases（可答 140：132 非拒答 / 8 拒答；不可答 16：14 / 2）、test 40
+cases（可答 36：36 / 0；不可答 4：4 / 0）、overall 196 cases（可答 176：
+168 / 8；不可答 20：18 / 2），`invalid=0`、`anomalies=[]`；人类模式 exit 0
+并输出 `PASS: refusal report generated (gate thresholds not evaluated)`。
+零分母不算无效输入：对应 rate 为 `null`、列入 `not_computable`，exit 0。
+
+退出语义：exit 0 = 报告生成且无 invalid 行；exit 1 = 报告已输出但含
+invalid 行/`anomalies`（不输出成功标记，stderr 给出 `FAIL: refusal report
+contains N invalid row(s)`）；exit 2 = 用法错误或结构无效输入（snapshot/
+报告构建失败，不输出报告，不输出成功标记；`-json` 下 stdout 为空）。
+
+反例与诊断：
+
+1. 结构无效输入（重复 `case_key`、缺字段、损坏 JSON、文件不存在）→ exit 2，
+   stderr 报错且不输出成功标记；`-json` 模式下 stdout 为空。复现：
+   ```bash
+   cd backend
+   python3 - <<'PY'
+   import json
+   s = json.load(open('testdata/rag_pr_gate_snapshot.jsonl'))
+   s['cases'].append(s['cases'][0])
+   open('/tmp/rag_gate_duplicate.json', 'w').write(json.dumps(s))
+   PY
+   go run ./cmd/rag-gate -refusal-report -snapshot /tmp/rag_gate_duplicate.json
+   # stderr: rag-gate: refusal report: duplicate case_key "be-0001"；exit 2，无 PASS
+   ```
+2. 未知终态（如 `answer_status=mystery`）不进入成功格，而是记入 `invalid`
+   与 `anomalies` 诊断，同时仍计入 cases 保持分母守恒；报告照常输出但
+   exit 1，且不输出成功标记：
+   ```bash
+   cd backend
+   python3 - <<'PY'
+   import json
+   s = json.load(open('testdata/rag_pr_gate_snapshot.jsonl'))
+   s['cases'][0]['answer_status'] = 'mystery'
+   open('/tmp/rag_gate_unknown_status.json', 'w').write(json.dumps(s))
+   PY
+   go run ./cmd/rag-gate -refusal-report -snapshot /tmp/rag_gate_unknown_status.json
+   # overall cases=196 invalid=1；anomalies (1) 给出 case_key/field/value/reason；
+   # stderr: FAIL: refusal report contains 1 invalid row(s)；exit 1（无 PASS）
+   ```
+3. 零分母不静默报 0/1：对应 rate 为 `null` 并列入 `not_computable`
+   （`TestRefusalReportZeroDenominatorsAreNotComputable` /
+   `TestRunRefusalReportDiagnosticsAndZeroDenominators` 覆盖）。
+4. 报告 JSON 仅含聚合计数、来源 label/checksum 与身份无关诊断，不含答案文本、
+   原始对话或本地路径（`TestRefusalReportContainsOnlyAggregates` 与
+   `TestRunRefusalReportJSONOutput` 覆盖）。
+
+### 离线测试记录（2026-12-16）
+
+环境：干净检出、无凭证/模型/数据库。工作目录 `backend/`。
+
+```text
+$ gofmt -l internal/service/rag_eval/refusal_report.go internal/service/rag_eval/refusal_report_test.go internal/service/rag_eval/pr_gate.go cmd/rag-gate/main.go cmd/rag-gate/main_test.go cmd/rag-gate/report_output.go
+（无输出，gofmt clean）
+
+$ go test ./internal/service/rag_eval/... ./cmd/rag-gate/... -count=1 -run 'RefusalReport|PRGate|Run(Legacy|Refusal)'
+ok  omnicraft/backend/internal/service/rag_eval
+ok  omnicraft/backend/cmd/rag-gate
+
+$ go test ./internal/service/rag_eval/... ./cmd/rag-gate/... -count=1
+# 仅既有 TestGoldenSetFixtureExportConsistency 失败：本机无 PostgreSQL
+# (dial tcp 127.0.0.1:5432: connect: connection refused)；其余离线用例通过
+
+$ go build ./cmd/rag-gate
+
+$ ./rag-gate -snapshot testdata/rag_pr_gate_snapshot.jsonl -thresholds ../evals/thresholds.yaml
+# exit 0；PR eval gate — snapshot "sp22-e1-baseline-dev" (196 cases, sha256:e98c09112f87cec9f…)
+# correct_answer_rate (answerable non-refusal) 0.9545 / hallucination_rate (unanswerable non-refusal) 0.9000
+# PASS: all PR eval gate thresholds hold
+
+$ ./rag-gate -refusal-report -snapshot testdata/rag_pr_gate_snapshot.jsonl
+# exit 0；schema rag-refusal-report-v1；dev 156 / test 40 / overall 196 cases；invalid 0；anomalies (0): none
+# PASS: refusal report generated (gate thresholds not evaluated)
+
+$ ./rag-gate -refusal-report -json -snapshot testdata/rag_pr_gate_snapshot.jsonl
+# exit 0；纯 JSON：schema_version="rag-refusal-report-v1"，
+# source={source_label:"sp22-e1-baseline-dev", dataset_checksum:"sha256:e98c...", cases:196}，
+# splits=[dev, test, overall]
+
+$ ./rag-gate -refusal-report -snapshot /tmp/rag_gate_duplicate.json
+# exit 2；stderr: rag-gate: refusal report: duplicate case_key "be-0001"；无成功标记
+
+$ ./rag-gate -refusal-report -snapshot /tmp/rag_gate_unknown_status.json
+# exit 1；报告含 overall invalid=1 与 anomalies (1)；
+# stderr: FAIL: refusal report contains 1 invalid row(s)；无 PASS
+```
