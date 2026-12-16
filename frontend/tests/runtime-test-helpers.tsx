@@ -47,6 +47,45 @@ Object.defineProperty(globalThis, "cancelAnimationFrame", {
   value: window.cancelAnimationFrame.bind(window),
 });
 
+/* jsdom 31.3+ 原生实现 window.matchMedia，并按默认 1024px 视口求值；既有单测
+   基线是「无 matchMedia → 走移动/触屏缺省分支」。这里安装确定性默认桩（所有
+   查询 matches:false），需要桌面/触屏分支的用例自行覆盖或 delete。 */
+function createDefaultMatchMedia(): typeof window.matchMedia {
+  return ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
+function resetDefaultMatchMedia() {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: createDefaultMatchMedia(),
+  });
+}
+
+resetDefaultMatchMedia();
+
+/* jsdom 31.3+ 实现 setPointerCapture/releasePointerCapture：仅接受处于活动状态的
+   鼠标 pointerId=1，合成的多点触控（pointerType: touch, pointerId>1）会抛
+   NotFoundError。测试里的多点触控均为合成事件，这里将捕获调用降为 no-op，
+   与此前 jsdom 未实现这两方法时的空操作行为一致。 */
+function installPointerCaptureStubs() {
+  const elementPrototype = window.Element?.prototype as unknown as Record<string, unknown> | undefined;
+  if (!elementPrototype) return;
+  elementPrototype.setPointerCapture = () => undefined;
+  elementPrototype.releasePointerCapture = () => undefined;
+}
+
+installPointerCaptureStubs();
+
 // Load testing-library after the DOM globals exist so React attaches event handling to JSDOM.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const testingLibrary = require("@testing-library/react") as typeof import("@testing-library/react");
@@ -263,6 +302,7 @@ export function installDom() {
   document.head.innerHTML = "";
   document.body.innerHTML = "";
   window.history.replaceState({}, "", "http://localhost/");
+  resetDefaultMatchMedia();
   installAuthFetchStubOnce();
 
   return dom;
