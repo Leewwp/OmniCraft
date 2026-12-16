@@ -8,6 +8,7 @@ package service
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -64,9 +65,11 @@ func TestT38VerdictVotesContract(t *testing.T) {
 	require.NoError(t, db.Create(&model.JudgeReasonVote{ReasonOwnerVoteID: voteA.ID, VoterID: 3803, VoteType: "up"}).Error)
 	require.NoError(t, db.Create(&model.JudgeReasonVote{ReasonOwnerVoteID: voteA.ID, VoterID: 3804, VoteType: "down"}).Error)
 
-	_, votes, err := svc.GetVerdictDetail(3801)
+	judgeCase, votes, err := svc.GetVerdictDetail(3801)
 	require.NoError(t, err)
 	require.Len(t, votes, 2)
+	require.Equal(t, 1, judgeCase.VoteApprove, "#1038 open 案件实时聚合 approve")
+	require.Equal(t, 1, judgeCase.VoteReject, "#1038 open 案件实时聚合 reject")
 
 	byJudge := map[int64]struct {
 		name      string
@@ -148,4 +151,42 @@ func TestT38VoteReasonTargetVoteNotFound(t *testing.T) {
 
 	err := svc.VoteReason(99999, 3841, "up")
 	require.ErrorIs(t, err, ErrReasonVoteNotFound)
+}
+
+// #1038：GetVerdictDetail 对 open 案件按 judge_votes 实时聚合，
+// closed_* 案件保持读 CloseCase 回填的终态计数列。
+func TestGetVerdictDetailOpenVersusClosedVoteCounts(t *testing.T) {
+	svc, db := setupT38VerdictTest(t)
+	seedT38Judge(t, db, 3851, "t38_counts_judge")
+	seedT38Judge(t, db, 3852, "t38_counts_other")
+	seedT38Judge(t, db, 3853, "t38_counts_third")
+
+	// open 案件：存储计数陈旧（应为实时聚合 1 approve / 2 reject）。
+	require.NoError(t, db.Create(&model.JudgeCase{
+		ID: 3851, TargetType: "content", TargetID: 1, Status: "open",
+		VoteApprove: 5, VoteReject: 5, MinVotes: 20,
+	}).Error)
+	require.NoError(t, db.Create(&model.JudgeVote{CaseID: 3851, JudgeID: 3851, Vote: "approve"}).Error)
+	require.NoError(t, db.Create(&model.JudgeVote{CaseID: 3851, JudgeID: 3852, Vote: "reject"}).Error)
+	require.NoError(t, db.Create(&model.JudgeVote{CaseID: 3851, JudgeID: 3853, Vote: "reject"}).Error)
+
+	openCase, _, err := svc.GetVerdictDetail(3851)
+	require.NoError(t, err)
+	require.Equal(t, "open", openCase.Status)
+	require.Equal(t, 1, openCase.VoteApprove, "open 案件忽略陈旧计数列，实时聚合 approve")
+	require.Equal(t, 2, openCase.VoteReject, "open 案件忽略陈旧计数列，实时聚合 reject")
+
+	// closed 案件：终态计数列结果与原口径一致，不被实时行数覆盖。
+	closedAt := time.Now()
+	require.NoError(t, db.Create(&model.JudgeCase{
+		ID: 3852, TargetType: "content", TargetID: 1, Status: "closed_approve",
+		VoteApprove: 12, VoteReject: 8, MinVotes: 20, ClosedAt: &closedAt,
+	}).Error)
+	require.NoError(t, db.Create(&model.JudgeVote{CaseID: 3852, JudgeID: 3851, Vote: "approve"}).Error)
+
+	closedCase, _, err := svc.GetVerdictDetail(3852)
+	require.NoError(t, err)
+	require.Equal(t, "closed_approve", closedCase.Status)
+	require.Equal(t, 12, closedCase.VoteApprove, "closed 案件保持终态计数列")
+	require.Equal(t, 8, closedCase.VoteReject, "closed 案件保持终态计数列")
 }
