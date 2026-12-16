@@ -63,6 +63,25 @@ test("locked frontend rich-text/table deps are at or above fixed versions", () =
   }
 });
 
+test("next.config ignores unzipper's unused S3 require for webpack and turbopack", () => {
+  const source = readFileSync(path.resolve(testDir, "..", "next.config.ts"), "utf8");
+  const webpackStart = source.indexOf("webpack:");
+  const turbopackStart = source.indexOf("turbopack:");
+  const imagesStart = source.indexOf("images:");
+  assert.ok(webpackStart >= 0 && turbopackStart > webpackStart && imagesStart > turbopackStart);
+  const alias = /['"]@aws-sdk\/client-s3['"]\s*:\s*false/;
+  assert.match(
+    source.slice(webpackStart, turbopackStart),
+    alias,
+    "webpack config must alias the unused optional @aws-sdk/client-s3 import to false",
+  );
+  assert.match(
+    source.slice(turbopackStart, imagesStart),
+    alias,
+    "turbopack config must alias the unused optional @aws-sdk/client-s3 import to false",
+  );
+});
+
 test("DOMPurify SAFE_FOR_TEMPLATES output never reassembles a template expression after reparse", () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/" });
   const purify = createDOMPurify(dom.window as unknown as Parameters<typeof createDOMPurify>[0]);
