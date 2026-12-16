@@ -61,9 +61,16 @@ func TestRefusalReportOnFrozenSnapshot(t *testing.T) {
 			t.Fatalf("%s cell count = %d, want 4", got.Split, len(cells))
 		}
 		wantOrder := []string{"answered_answerable", "refused_answerable", "answered_unanswerable", "refused_unanswerable"}
+		wantCounts := []int{w.aa, w.ra, w.au, w.ru}
 		for j, key := range wantOrder {
 			if cells[j].Cell != key {
 				t.Fatalf("%s cell %d = %q, want %q", got.Split, j, cells[j].Cell, key)
+			}
+			if cells[j].Count != wantCounts[j] {
+				t.Fatalf("%s cell %q count = %d, want %d", got.Split, key, cells[j].Count, wantCounts[j])
+			}
+			if got.Cells[j] != cells[j] {
+				t.Fatalf("%s emitted cell %d = %+v, want %+v", got.Split, j, got.Cells[j], cells[j])
 			}
 		}
 	}
@@ -107,6 +114,51 @@ func TestRefusalReportContainsOnlyAggregates(t *testing.T) {
 	for _, forbidden := range []string{"testdata", "backend/", "/Users/", "/private/", "query", "answer_text"} {
 		if strings.Contains(text, forbidden) {
 			t.Fatalf("report leaked %q: %s", forbidden, text)
+		}
+	}
+}
+
+func TestRefusalReportJSONEmitsCanonicalOrderedCells(t *testing.T) {
+	report, err := BuildRefusalReport(loadGateSnapshot(t))
+	if err != nil {
+		t.Fatalf("build report: %v", err)
+	}
+	raw, err := json.Marshal(report)
+	if err != nil {
+		t.Fatalf("marshal report: %v", err)
+	}
+	var decoded struct {
+		Splits []struct {
+			Split string `json:"split"`
+			Cells []struct {
+				Cell  string `json:"cell"`
+				Count int    `json:"count"`
+			} `json:"cells"`
+		} `json:"splits"`
+	}
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("decode report JSON: %v", err)
+	}
+	wantOrder := []string{"answered_answerable", "refused_answerable", "answered_unanswerable", "refused_unanswerable"}
+	wantCounts := map[string][]int{
+		"dev":     {132, 8, 14, 2},
+		"test":    {36, 0, 4, 0},
+		"overall": {168, 8, 18, 2},
+	}
+	if len(decoded.Splits) != 3 {
+		t.Fatalf("splits = %d, want 3", len(decoded.Splits))
+	}
+	for _, split := range decoded.Splits {
+		if len(split.Cells) != 4 {
+			t.Fatalf("%s cells = %+v, want 4", split.Split, split.Cells)
+		}
+		for i, key := range wantOrder {
+			if split.Cells[i].Cell != key {
+				t.Fatalf("%s cell %d = %q, want %q", split.Split, i, split.Cells[i].Cell, key)
+			}
+			if split.Cells[i].Count != wantCounts[split.Split][i] {
+				t.Fatalf("%s cell %q count = %d, want %d", split.Split, key, split.Cells[i].Count, wantCounts[split.Split][i])
+			}
 		}
 	}
 }
@@ -253,19 +305,19 @@ func TestRefusalReportIncludesAbsentSplitWithZeroDenominators(t *testing.T) {
 	}
 }
 
-func TestRefusalReportOrdersExtraSplitsBeforeOverall(t *testing.T) {
-	report, err := BuildRefusalReport(synthReportSnapshot(
-		row("zeta", "zeta", "body_evidence", "answered", "grounded_content"),
-		row("alpha", "alpha", "body_evidence", "answered", "grounded_content"),
-		row("dev", "dev", "body_evidence", "answered", "grounded_content"),
-		row("test", "test", "body_evidence", "answered", "grounded_content"),
-	))
-	if err != nil {
-		t.Fatalf("build report: %v", err)
-	}
-	want := []string{"dev", "test", "alpha", "zeta", "overall"}
-	if got := refusalSplitNames(report); !refusalEqualStrings(got, want) {
-		t.Fatalf("split order = %v, want %v", got, want)
+func TestRefusalReportRejectsUnknownSplits(t *testing.T) {
+	for _, split := range []string{"holdout", "alpha", "zeta", "overall", "DEV", "dev "} {
+		t.Run(split, func(t *testing.T) {
+			_, err := BuildRefusalReport(synthReportSnapshot(
+				row("k", split, "body_evidence", "answered", "grounded_content"),
+			))
+			if err == nil {
+				t.Fatalf("split %q should be rejected", split)
+			}
+			if !strings.Contains(err.Error(), "split") {
+				t.Fatalf("error for split %q should mention split: %v", split, err)
+			}
+		})
 	}
 }
 
@@ -287,6 +339,7 @@ func TestRefusalReportRejectsBadInputExplicitly(t *testing.T) {
 		{"missing answer_status", synthReportSnapshot(row("k", "dev", "body_evidence", "", "grounded_content"))},
 		{"missing answer_kind", synthReportSnapshot(row("k", "dev", "body_evidence", "answered", ""))},
 		{"reserved overall split row", synthReportSnapshot(row("k", "overall", "body_evidence", "answered", "grounded_content"))},
+		{"unknown split row", synthReportSnapshot(row("k", "holdout", "body_evidence", "answered", "grounded_content"))},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -304,35 +357,84 @@ func TestRefusalReportUnknownStatesAreInvalidNotSuccess(t *testing.T) {
 		row("bad-status", "dev", "body_evidence", "mystery", "grounded_content"),
 		row("bad-kind", "dev", "body_evidence", "answered", "mystery"),
 		row("degraded", "test", "no_answer", "degraded", "grounded_content"),
+		row("provider-error", "test", "no_answer", "provider_error", "grounded_content"),
 	)
 	report, err := BuildRefusalReport(snap)
 	if err != nil {
-		t.Fatalf("unknown states should be reported as invalid, not fatal: %v", err)
+		t.Fatalf("invalid row states should be reported as invalid, not fatal: %v", err)
 	}
 	dev := countSplit(t, report, "dev")
 	if dev.Cases != 3 || dev.Invalid != 2 || dev.Answerable != 1 || dev.Unanswerable != 0 {
 		t.Fatalf("dev = %+v", dev)
 	}
 	if dev.AnsweredAnswerable != 1 || dev.RefusedAnswerable != 0 {
-		t.Fatalf("unknown rows leaked into success cell: %+v", dev)
+		t.Fatalf("invalid rows leaked into success cell: %+v", dev)
 	}
 	testSplit := countSplit(t, report, "test")
-	if testSplit.Cases != 1 || testSplit.Invalid != 1 || testSplit.Unanswerable != 0 || testSplit.AnsweredUnanswerable != 0 {
-		t.Fatalf("unknown status leaked into unanswerable cells: %+v", testSplit)
+	if testSplit.Cases != 2 || testSplit.Invalid != 2 || testSplit.Unanswerable != 0 || testSplit.AnsweredUnanswerable != 0 {
+		t.Fatalf("non-final status leaked into unanswerable cells: %+v", testSplit)
 	}
 	overall := countSplit(t, report, "overall")
-	if overall.Cases != 4 || overall.Answerable+overall.Unanswerable+overall.Invalid != overall.Cases {
+	if overall.Cases != 5 || overall.Answerable+overall.Unanswerable+overall.Invalid != overall.Cases {
 		t.Fatalf("overall conservation broken: %+v", overall)
 	}
-	if overall.Invalid != 3 {
-		t.Fatalf("overall invalid = %d, want 3", overall.Invalid)
+	if overall.Invalid != 4 {
+		t.Fatalf("overall invalid = %d, want 4", overall.Invalid)
 	}
-	if len(report.Anomalies) != 3 {
-		t.Fatalf("anomalies = %v, want 3", report.Anomalies)
+	if len(report.Anomalies) != 4 {
+		t.Fatalf("anomalies = %v, want 4", report.Anomalies)
+	}
+	wantAnomalies := map[string]struct {
+		field, value, reason string
+	}{
+		"bad-status":     {"answer_status", "<redacted>", "unknown answer_status"},
+		"bad-kind":       {"answer_kind", "<redacted>", "unknown answer_kind"},
+		"degraded":       {"answer_status", "degraded", "non-final answer_status"},
+		"provider-error": {"answer_status", "provider_error", "non-final answer_status"},
 	}
 	for _, a := range report.Anomalies {
 		if a.CaseKey == "" || a.Split == "" || a.Field == "" || a.Value == "" || a.Reason == "" {
 			t.Fatalf("incomplete anomaly diagnostic: %+v", a)
+		}
+		want, ok := wantAnomalies[a.CaseKey]
+		if !ok {
+			t.Fatalf("unexpected anomaly: %+v", a)
+		}
+		if a.Field != want.field || a.Value != want.value || a.Reason != want.reason {
+			t.Fatalf("anomaly %s = %+v, want field=%q value=%q reason=%q",
+				a.CaseKey, a, want.field, want.value, want.reason)
+		}
+	}
+}
+
+func TestRefusalReportRedactsMalformedAnomalyValues(t *testing.T) {
+	const (
+		pathLike   = "/Users/alice/private/notes/answer_text"
+		answerLike = "secret answer: the query terms and private context"
+	)
+	report, err := BuildRefusalReport(synthReportSnapshot(
+		row("path-status", "dev", "body_evidence", pathLike, "grounded_content"),
+		row("answer-kind", "dev", "body_evidence", "answered", answerLike),
+	))
+	if err != nil {
+		t.Fatalf("build report: %v", err)
+	}
+	raw, err := json.Marshal(report)
+	if err != nil {
+		t.Fatalf("marshal report: %v", err)
+	}
+	text := string(raw)
+	for _, forbidden := range []string{pathLike, answerLike, "/Users/", "answer_text", "secret answer", "private context"} {
+		if strings.Contains(text, forbidden) {
+			t.Fatalf("report leaked malformed value %q: %s", forbidden, text)
+		}
+	}
+	if len(report.Anomalies) != 2 {
+		t.Fatalf("anomalies = %+v, want 2", report.Anomalies)
+	}
+	for _, a := range report.Anomalies {
+		if a.Value != "<redacted>" {
+			t.Fatalf("anomaly value = %q, want redacted", a.Value)
 		}
 	}
 }
@@ -352,16 +454,4 @@ func refusalSplitNames(report *RefusalReport) []string {
 		out = append(out, s.Split)
 	}
 	return out
-}
-
-func refusalEqualStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
 }
