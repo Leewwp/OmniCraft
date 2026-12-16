@@ -444,6 +444,16 @@ func (s *JudgeService) GetVerdictDetail(caseID int64) (*model.JudgeCase, []repos
 	if err != nil || judgeCase == nil {
 		return nil, nil, ErrCaseNotFound
 	}
+	// #1038：open 案件的 vote_approve/vote_reject 计数列仅在 CloseCase 结案
+	// 时回填，进行中须按 judge_votes 实时聚合；closed_* 保持读终态计数列。
+	if judgeCase.Status == "open" {
+		approve, reject, statsErr := s.judgeRepo.GetVoteStats(caseID)
+		if statsErr != nil {
+			return nil, nil, statsErr
+		}
+		judgeCase.VoteApprove = int(approve)
+		judgeCase.VoteReject = int(reject)
+	}
 	votes, err := s.judgeRepo.ListVerdictVotes(caseID)
 	return judgeCase, votes, err
 }
