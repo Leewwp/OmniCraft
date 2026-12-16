@@ -61,11 +61,14 @@ func LoadPRGateSnapshot(path string) (*PRGateSnapshot, error) {
 //   - hit rate @5/@10:    share of cases with at least one expected id in top k
 //   - MRR:                mean reciprocal rank of the first expected id
 //
-// Refusal confusion matrix (golden no_answer layer = unanswerable):
-//   - correct answer rate: answered / answerable
-//   - over-refusal rate:   refused / answerable
-//   - hallucination rate:  answered / unanswerable
-//   - correct refusal rate: refused / unanswerable
+// Refusal status cells (golden no_answer layer = unanswerable). These are
+// turn-status proxies only and must not be read as answer correctness,
+// factual hallucination, or production effect. Legacy JSON key names stay for
+// compatibility:
+//   - correct_answer_rate: answered / answerable (answerable non-refusal rate)
+//   - over_refusal_rate:   refused / answerable
+//   - hallucination_rate:  answered / unanswerable (unanswerable non-refusal rate)
+//   - correct_refusal_rate: refused / unanswerable
 type PRGateMetrics struct {
 	Cases                 int     `json:"cases"`
 	Answerable            int     `json:"answerable"`
