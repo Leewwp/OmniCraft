@@ -41,6 +41,16 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // ExcelJS 的 xlsx 读取依赖 unzipper 0.12.5（zip-slip 修复版）。其
+  // Open.s3_v3 中静态 require('@aws-sdk/client-s3')，属于未使用的可选 S3
+  // 入口；项目不依赖 aws-sdk，显式忽略以免 webpack 构建解析失败。
+  webpack: (config) => {
+    config.resolve.alias = {
+      ...(config.resolve.alias ?? {}),
+      '@aws-sdk/client-s3': false,
+    };
+    return config;
+  },
   images: {
     remotePatterns: [
       {
