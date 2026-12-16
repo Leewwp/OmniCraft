@@ -86,7 +86,13 @@ func (r *JudgeRepository) ListOpenCases(qualifiedTypes []string, judgeID int64, 
 		Where("NOT EXISTS (SELECT 1 FROM judge_votes v WHERE v.case_id = judge_cases.id AND v.judge_id = ?)", judgeID)
 	q.Count(&total)
 	offset := (page - 1) * pageSize
-	err := q.Order("created_at ASC").Offset(offset).Limit(pageSize).Find(&cases).Error
+	// #1038：队列只含 open 案件，计数列未回填——按 judge_votes 实时聚合。
+	err := q.Select(`judge_cases.id, judge_cases.target_type, judge_cases.target_id,
+		judge_cases.status,
+		(SELECT COUNT(*) FROM judge_votes cv WHERE cv.case_id = judge_cases.id AND cv.vote = 'approve') AS vote_approve,
+		(SELECT COUNT(*) FROM judge_votes cv WHERE cv.case_id = judge_cases.id AND cv.vote = 'reject') AS vote_reject,
+		judge_cases.min_votes, judge_cases.closed_at, judge_cases.created_at`).
+		Order("created_at ASC").Offset(offset).Limit(pageSize).Find(&cases).Error
 	return cases, total, err
 }
 
@@ -246,14 +252,21 @@ func (r *JudgeRepository) ListMyVoteHistory(judgeID int64, page, pageSize int) (
 	offset := (page - 1) * pageSize
 	err := r.db.Raw(`
 		SELECT v.case_id, jc.target_type, v.vote AS my_vote, v.reason, v.created_at,
-		       jc.status AS case_status, jc.vote_approve, jc.vote_reject, jc.min_votes, jc.closed_at,
+		       jc.status AS case_status,
+		       CASE WHEN jc.status = 'open' THEN
+		           (SELECT COUNT(*) FROM judge_votes cv WHERE cv.case_id = jc.id AND cv.vote = 'approve')
+		       ELSE jc.vote_approve END AS vote_approve,
+		       CASE WHEN jc.status = 'open' THEN
+		           (SELECT COUNT(*) FROM judge_votes cv WHERE cv.case_id = jc.id AND cv.vote = 'reject')
+		       ELSE jc.vote_reject END AS vote_reject,
+		       jc.min_votes, jc.closed_at,
 		       COALESCE(SUM(CASE WHEN rv.vote_type = 'up' THEN 1 ELSE 0 END), 0)   AS upvotes,
 		       COALESCE(SUM(CASE WHEN rv.vote_type = 'down' THEN 1 ELSE 0 END), 0) AS downvotes
 		FROM judge_votes v
 		JOIN judge_cases jc ON jc.id = v.case_id
 		LEFT JOIN judge_reason_votes rv ON rv.reason_owner_vote_id = v.id
 		WHERE v.judge_id = ?
-		GROUP BY v.id, v.case_id, jc.target_type, v.vote, v.reason, v.created_at,
+		GROUP BY v.id, v.case_id, jc.id, jc.target_type, v.vote, v.reason, v.created_at,
 		         jc.status, jc.vote_approve, jc.vote_reject, jc.min_votes, jc.closed_at
 		ORDER BY v.created_at DESC, v.id DESC
 		LIMIT ? OFFSET ?
