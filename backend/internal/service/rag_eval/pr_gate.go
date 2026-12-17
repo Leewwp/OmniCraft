@@ -61,11 +61,14 @@ func LoadPRGateSnapshot(path string) (*PRGateSnapshot, error) {
 //   - hit rate @5/@10:    share of cases with at least one expected id in top k
 //   - MRR:                mean reciprocal rank of the first expected id
 //
-// Refusal confusion matrix (golden no_answer layer = unanswerable):
-//   - correct answer rate: answered / answerable
-//   - over-refusal rate:   refused / answerable
-//   - hallucination rate:  answered / unanswerable
-//   - correct refusal rate: refused / unanswerable
+// Refusal status cells (golden no_answer layer = unanswerable). These are
+// turn-status proxies only and must not be read as answer correctness,
+// factual hallucination, or production effect. Legacy JSON key names stay for
+// compatibility:
+//   - correct_answer_rate: answered / answerable (answerable non-refusal rate)
+//   - over_refusal_rate:   refused / answerable
+//   - hallucination_rate:  answered / unanswerable (unanswerable non-refusal rate)
+//   - correct_refusal_rate: refused / unanswerable
 type PRGateMetrics struct {
 	Cases                 int     `json:"cases"`
 	Answerable            int     `json:"answerable"`
@@ -94,7 +97,7 @@ const goldNoAnswerLayer = "no_answer"
 // answer: either the turn produced no answer evidence, or it is explicitly
 // classified as a no-evidence outcome.
 func (c PRGateCaseRow) refused() bool {
-	return c.AnswerStatus == "no_evidence" || c.AnswerKind == "no_evidence"
+	return c.AnswerStatus == AnswerStatusNoEvidence || c.AnswerKind == refusalAnswerKindNoEvidence
 }
 
 // ComputePRGateMetrics derives every gate metric from the frozen snapshot.
@@ -104,25 +107,10 @@ func ComputePRGateMetrics(snap *PRGateSnapshot) PRGateMetrics {
 
 	var recallSum, mrrSum, hit5, hit10 float64
 	var recallN int
+	var tally refusalCellTally
 
 	for _, c := range snap.Cases {
-		answerable := c.Layer != goldNoAnswerLayer
-		refused := c.refused()
-		if answerable {
-			m.Answerable++
-			if refused {
-				m.RefusedAnswerable++
-			} else {
-				m.AnsweredAnswerable++
-			}
-		} else {
-			m.Unanswerable++
-			if refused {
-				m.RefusedUnanswerable++
-			} else {
-				m.AnsweredUnanswerable++
-			}
-		}
+		tally.add(classifyRefusalCell(c))
 
 		// Retrieval-layer metrics need a non-empty expected set; cases whose
 		// golden label is "there is nothing to retrieve" stay out of them.
@@ -147,19 +135,30 @@ func ComputePRGateMetrics(snap *PRGateSnapshot) PRGateMetrics {
 		}
 	}
 
+	m.AnsweredAnswerable = tally.AnsweredAnswerable
+	m.RefusedAnswerable = tally.RefusedAnswerable
+	m.AnsweredUnanswerable = tally.AnsweredUnanswerable
+	m.RefusedUnanswerable = tally.RefusedUnanswerable
+	m.Answerable = tally.answerable()
+	m.Unanswerable = tally.unanswerable()
+
 	if recallN > 0 {
 		m.ContextRecallAt10 = recallSum / float64(recallN)
 		m.MRR = mrrSum / float64(recallN)
 		m.HitRateAt5 = hit5 / float64(recallN)
 		m.HitRateAt10 = hit10 / float64(recallN)
 	}
-	if m.Answerable > 0 {
-		m.CorrectAnswerRate = float64(m.AnsweredAnswerable) / float64(m.Answerable)
-		m.OverRefusalRate = float64(m.RefusedAnswerable) / float64(m.Answerable)
+	if rate, ok := refusalRate(tally.AnsweredAnswerable, m.Answerable); ok {
+		m.CorrectAnswerRate = rate
 	}
-	if m.Unanswerable > 0 {
-		m.HallucinationRate = float64(m.AnsweredUnanswerable) / float64(m.Unanswerable)
-		m.CorrectRefusalRate = float64(m.RefusedUnanswerable) / float64(m.Unanswerable)
+	if rate, ok := refusalRate(tally.RefusedAnswerable, m.Answerable); ok {
+		m.OverRefusalRate = rate
+	}
+	if rate, ok := refusalRate(tally.AnsweredUnanswerable, m.Unanswerable); ok {
+		m.HallucinationRate = rate
+	}
+	if rate, ok := refusalRate(tally.RefusedUnanswerable, m.Unanswerable); ok {
+		m.CorrectRefusalRate = rate
 	}
 	return m
 }
