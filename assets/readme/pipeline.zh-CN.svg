@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="pipeline-title pipeline-desc">
+  <title id="pipeline-title">回答如何被约束</title>
+  <desc id="pipeline-desc">一次 Agent 回答的完整路径：用户问题、带服务端固定工具注册表的 ChatStream、search_content 三路召回经 RRF 融合、版本与代际复核、按访客可见性过滤、RevalidateCitations 引用复核，最后以 SSE 输出。</desc>
+
+  <rect x="0.5" y="0.5" width="1199" height="699" rx="12" fill="#010409" stroke="#30363D"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <text x="64" y="60" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" letter-spacing="1.4" fill="#848D97">回答如何被约束</text>
+
+    <!-- 1 · question -->
+    <circle cx="88" cy="106" r="15" fill="none" stroke="#30363D"/>
+    <text x="88" y="111" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">1</text>
+    <rect x="116" y="84" width="516" height="44" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="136" y="113" font-size="21" fill="#E6EDF3">用户问题</text>
+    <text x="660" y="113" font-size="19" fill="#848D97">访客身份随回合传递</text>
+
+    <line x1="374" y1="128" x2="374" y2="141" stroke="#30363D"/>
+    <path d="M370 141 L378 141 L374 148 Z" fill="#6E7681"/>
+
+    <!-- 2 · stream -->
+    <circle cx="88" cy="170" r="15" fill="none" stroke="#30363D"/>
+    <text x="88" y="175" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">2</text>
+    <rect x="116" y="148" width="516" height="44" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="136" y="177" font-size="21" fill="#E6EDF3">Agent ChatStream</text>
+    <text x="660" y="177" font-size="19" fill="#848D97">模型只能调用服务端注册的工具</text>
+
+    <line x1="374" y1="192" x2="374" y2="205" stroke="#30363D"/>
+    <path d="M370 205 L378 205 L374 212 Z" fill="#6E7681"/>
+
+    <!-- 3 · retrieval -->
+    <circle cx="88" cy="234" r="15" fill="none" stroke="#30363D"/>
+    <text x="88" y="239" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">3</text>
+    <rect x="116" y="212" width="516" height="44" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="136" y="241" font-size="21" fill="#E6EDF3">search_content</text>
+    <text x="660" y="241" font-size="19" fill="#848D97">三路召回，一次融合</text>
+
+    <!-- fan out to the three recall lanes -->
+    <line x1="374" y1="256" x2="374" y2="266" stroke="#30363D"/>
+    <line x1="198" y1="266" x2="550" y2="266" stroke="#30363D"/>
+    <line x1="198" y1="266" x2="198" y2="269" stroke="#30363D"/>
+    <path d="M194 269 L202 269 L198 276 Z" fill="#6E7681"/>
+    <line x1="374" y1="266" x2="374" y2="269" stroke="#30363D"/>
+    <path d="M370 269 L378 269 L374 276 Z" fill="#6E7681"/>
+    <line x1="550" y1="266" x2="550" y2="269" stroke="#30363D"/>
+    <path d="M546 269 L554 269 L550 276 Z" fill="#6E7681"/>
+
+    <rect x="116" y="276" width="164" height="52" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="132" y="298" font-size="19" fill="#E6EDF3">PG 关键词</text>
+    <text x="132" y="318" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">默认读路径</text>
+
+    <rect x="292" y="276" width="164" height="52" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="308" y="298" font-size="19" fill="#E6EDF3">pgvector</text>
+    <text x="308" y="318" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">语义召回</text>
+
+    <rect x="468" y="276" width="164" height="52" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="484" y="298" font-size="19" fill="#E6EDF3">OpenSearch</text>
+    <text x="484" y="318" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">BM25 · Phase 2</text>
+
+    <!-- fan in to the fusion step -->
+    <line x1="198" y1="328" x2="198" y2="338" stroke="#30363D"/>
+    <line x1="374" y1="328" x2="374" y2="341" stroke="#30363D"/>
+    <line x1="550" y1="328" x2="550" y2="338" stroke="#30363D"/>
+    <line x1="198" y1="338" x2="550" y2="338" stroke="#30363D"/>
+    <path d="M370 341 L378 341 L374 348 Z" fill="#6E7681"/>
+
+    <rect x="116" y="348" width="516" height="52" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="136" y="372" font-size="20" fill="#E6EDF3">应用层 RRF 融合</text>
+    <text x="136" y="390" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">不跨引擎比较分数</text>
+
+    <line x1="374" y1="400" x2="374" y2="413" stroke="#30363D"/>
+    <path d="M370 413 L378 413 L374 420 Z" fill="#6E7681"/>
+
+    <!-- 4 · version and generation re-check -->
+    <circle cx="88" cy="442" r="15" fill="none" stroke="#30363D"/>
+    <text x="88" y="447" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">4</text>
+    <rect x="116" y="420" width="516" height="44" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="136" y="449" font-size="21" fill="#E6EDF3">版本 + 代际复核</text>
+    <text x="660" y="449" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" fill="#848D97">content_version · index_generation · is_current</text>
+
+    <line x1="374" y1="464" x2="374" y2="477" stroke="#30363D"/>
+    <path d="M370 477 L378 477 L374 484 Z" fill="#6E7681"/>
+
+    <!-- 5 · visibility -->
+    <circle cx="88" cy="506" r="15" fill="none" stroke="#30363D"/>
+    <text x="88" y="511" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">5</text>
+    <rect x="116" y="484" width="516" height="44" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="136" y="513" font-size="21" fill="#E6EDF3">按访客可见性过滤</text>
+    <text x="660" y="513" font-size="19" fill="#848D97">可见性按当前访客解析</text>
+
+    <line x1="374" y1="528" x2="374" y2="541" stroke="#30363D"/>
+    <path d="M370 541 L378 541 L374 548 Z" fill="#6E7681"/>
+
+    <!-- 6 · citation gate -->
+    <circle cx="88" cy="570" r="15" fill="none" stroke="#818CF8"/>
+    <text x="88" y="575" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#818CF8">6</text>
+    <rect x="116" y="548" width="516" height="44" rx="8" fill="#0D1117" stroke="#818CF8"/>
+    <text x="136" y="577" font-size="21" fill="#E6EDF3">RevalidateCitations</text>
+    <text x="660" y="577" font-size="19" fill="#848D97">编造的标题、路由或 chunk_key 直接丢弃</text>
+
+    <line x1="374" y1="592" x2="374" y2="605" stroke="#30363D"/>
+    <path d="M370 605 L378 605 L374 612 Z" fill="#6E7681"/>
+
+    <!-- 7 · output -->
+    <circle cx="88" cy="634" r="15" fill="none" stroke="#6EE7B7"/>
+    <text x="88" y="639" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#6EE7B7">7</text>
+    <rect x="116" y="612" width="516" height="44" rx="8" fill="#0D1117" stroke="#6EE7B7"/>
+    <text x="136" y="641" font-size="21" fill="#E6EDF3">SSE · citation / done</text>
+    <text x="660" y="641" font-size="19" fill="#848D97">模型只能基于已复核内容作答</text>
+  </g>
+</svg>
