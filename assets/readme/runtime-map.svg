@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="runtime-title runtime-desc">
+  <title id="runtime-title">OmniCraft runtime topology</title>
+  <desc id="runtime-desc">The request path runs from Nginx through Next.js and the Go API to PostgreSQL, with Redis, Aliyun OSS and the MiniMax LLM as side channels. Below it, the asynchronous rail carries outbox_events through the relay and Redis Streams to cmd/worker, which writes the inbox and projections; exhausted retries land in the dead-letter stream for admin replay.</desc>
+
+  <rect x="0.5" y="0.5" width="1199" height="619" rx="12" fill="#010409" stroke="#30363D"/>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <text x="64" y="60" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" letter-spacing="1.4" fill="#848D97">RUNTIME TOPOLOGY · DEPLOYED PROFILE</text>
+
+    <!-- synchronous request path -->
+    <rect x="56" y="88" width="196" height="72" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="76" y="120" font-size="21" fill="#E6EDF3">Nginx</text>
+    <text x="76" y="142" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">80/443 · TLS</text>
+
+    <line x1="252" y1="124" x2="269" y2="124" stroke="#30363D"/>
+    <path d="M269 120 L269 128 L276 124 Z" fill="#6E7681"/>
+
+    <rect x="276" y="88" width="220" height="72" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="296" y="120" font-size="21" fill="#E6EDF3">Next.js 16</text>
+    <text x="296" y="142" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">SSR + BFF · :3000</text>
+
+    <line x1="496" y1="124" x2="513" y2="124" stroke="#30363D"/>
+    <path d="M513 120 L513 128 L520 124 Z" fill="#6E7681"/>
+
+    <rect x="520" y="88" width="240" height="72" rx="8" fill="#0D1117" stroke="#818CF8"/>
+    <text x="540" y="120" font-size="21" fill="#E6EDF3">Go API · Gin</text>
+    <text x="540" y="142" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">cmd/server · :8080</text>
+
+    <line x1="760" y1="124" x2="777" y2="124" stroke="#30363D"/>
+    <path d="M777 120 L777 128 L784 124 Z" fill="#6E7681"/>
+
+    <rect x="784" y="88" width="360" height="72" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="804" y="120" font-size="21" fill="#E6EDF3">PostgreSQL 16</text>
+    <text x="804" y="142" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">pgvector · outbox / inbox</text>
+
+    <!-- API side channels -->
+    <path d="M600 160 L600 176 L386 176 L386 185" fill="none" stroke="#30363D"/>
+    <path d="M382 185 L390 185 L386 192 Z" fill="#6E7681"/>
+    <path d="M640 160 L640 185" fill="none" stroke="#30363D"/>
+    <path d="M636 185 L644 185 L640 192 Z" fill="#6E7681"/>
+    <path d="M700 160 L700 176 L964 176 L964 185" fill="none" stroke="#30363D"/>
+    <path d="M960 185 L968 185 L964 192 Z" fill="#6E7681"/>
+
+    <rect x="276" y="192" width="220" height="88" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="296" y="226" font-size="21" fill="#E6EDF3">Redis 7</text>
+    <text x="296" y="250" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">cache · sessions</text>
+    <text x="296" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">Streams · rate limit</text>
+
+    <rect x="520" y="192" width="240" height="88" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="540" y="226" font-size="21" fill="#E6EDF3">Aliyun OSS</text>
+    <text x="540" y="250" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">presigned upload</text>
+    <text x="540" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">private bucket</text>
+
+    <rect x="784" y="192" width="360" height="88" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="804" y="226" font-size="21" fill="#E6EDF3">MiniMax LLM</text>
+    <text x="804" y="250" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">Chat + Embedding</text>
+    <text x="804" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">SSE streaming</text>
+
+    <!-- asynchronous rail -->
+    <rect x="56" y="308" width="1088" height="248" rx="12" fill="none" stroke="#30363D" stroke-dasharray="6 6"/>
+    <text x="80" y="336" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" letter-spacing="1.4" fill="#848D97">ASYNC RAIL · AT-LEAST-ONCE</text>
+
+    <rect x="80" y="352" width="248" height="72" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="100" y="384" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="20" fill="#E6EDF3">outbox_events</text>
+    <text x="100" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">same tx as the write</text>
+
+    <line x1="328" y1="388" x2="345" y2="388" stroke="#30363D"/>
+    <path d="M345 384 L345 392 L352 388 Z" fill="#6E7681"/>
+
+    <rect x="352" y="352" width="280" height="72" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="372" y="384" font-size="21" fill="#E6EDF3">relay</text>
+    <text x="372" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">omnicraft:&lt;event_type&gt;</text>
+
+    <line x1="632" y1="388" x2="649" y2="388" stroke="#30363D"/>
+    <path d="M649 384 L649 392 L656 388 Z" fill="#6E7681"/>
+
+    <rect x="656" y="352" width="280" height="72" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="676" y="384" font-size="21" fill="#E6EDF3">cmd/worker</text>
+    <text x="676" y="406" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">consumer group · backoff</text>
+
+    <!-- worker outcomes -->
+    <path d="M700 424 L700 436 L492 436 L492 441" fill="none" stroke="#30363D"/>
+    <path d="M488 441 L496 441 L492 448 Z" fill="#6E7681"/>
+    <path d="M784 424 L784 441" fill="none" stroke="#30363D"/>
+    <path d="M780 441 L788 441 L784 448 Z" fill="#6E7681"/>
+
+    <rect x="352" y="448" width="280" height="88" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="372" y="482" font-size="21" fill="#E6EDF3">inbox + projections</text>
+    <text x="372" y="506" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">OpenSearch · pgvector</text>
+    <text x="372" y="526" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">Green content safety</text>
+
+    <rect x="656" y="448" width="256" height="88" rx="8" fill="#0D1117" stroke="#FDA4AF"/>
+    <text x="676" y="482" font-size="21" fill="#E6EDF3">dead-letter</text>
+    <text x="676" y="506" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">omnicraft:dead-letter</text>
+    <text x="676" y="526" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">retries exhausted</text>
+
+    <line x1="912" y1="492" x2="929" y2="492" stroke="#30363D"/>
+    <path d="M929 488 L929 496 L936 492 Z" fill="#6E7681"/>
+
+    <rect x="936" y="448" width="184" height="88" rx="8" fill="#0D1117" stroke="#30363D"/>
+    <text x="956" y="482" font-size="21" fill="#E6EDF3">admin replay</text>
+    <text x="956" y="506" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">re-deliver</text>
+    <text x="956" y="526" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#848D97">to the topic</text>
+
+    <text x="64" y="592" font-size="19" fill="#848D97">At-least-once by design — exactly-once is not claimed.</text>
+  </g>
+</svg>
