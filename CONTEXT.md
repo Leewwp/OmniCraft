@@ -9,7 +9,7 @@
 - **错误信封（#669）**: handler 错误响应唯一发送处 = `backend/internal/pkg/response`（Error 系标准形 {code,message[,details]}；CodeOnly 历史 code-only ×10；CaptchaError 验证码错误 ×4 附加 captcha_result:false）。全部 AbortWithStatusJSON。handler 非测试源码新增裸 `gin.H{"code"` 由 `envelope_gate_test.go` 守门拦截；成功 ack（`gin.H{"message"`）合法。码值集与逐点迁移账见 docs/working/2026-09-25-669-envelope-census.md（本地证据，未入库）。
 
 - 内容发现：推荐流、原创/二创分区、IP 库与 IP 详情页；决策入口见 `docs/GLOSSARY.md` 和 `docs/working/2026-08-04-content-discovery-gap-plan.md`（本地证据，未入库）。
-- 内容浏览：所有卡片入口最终复用内容详情浮层，完整详情页保留给直达 URL；媒体集/媒体查看器/连续浏览/相关内容规范见 `docs/superpowers/specs/2026-08-08-omnicraft-media-experience-design.md`；路由决策见 `docs/working/2026-07-25-wayfinder-ticket-content-modal-routing.md`（本地证据，未入库）。
+- 内容浏览：所有卡片入口最终复用内容详情浮层，完整详情页保留给直达 URL；媒体集/媒体查看器/连续浏览/相关内容规范见 `docs/superpowers/specs/2026-08-08-omnicraft-media-experience-design.md`（本地证据，未入库）；路由决策见 `docs/working/2026-07-25-wayfinder-ticket-content-modal-routing.md`（本地证据，未入库）。
 - Web Agent：顶部导航进入受保护的 `/agent` 全页工作台，全站搜索保持关键词职责；见 `docs/adr/0003-web-agent-dedicated-workspace.md`。
 - Agent 工作台编排：Agent 工作台内部负责会话上下文、工具策略、流式事件顺序和受控任务协同；不直接拥有发布辅助、合规检测或会话历史的数据访问实现。一次问答的服务端周期见「回答回合」。
 - Agent 会话历史：Agent 会话的创建与续写、消息持久化、标题与置顶管理的事实源；列表、读取与删除属于独立的历史查询职责。
@@ -58,12 +58,13 @@
 
 ## Authority
 
-公开仓库的权威入口（冲突时按「术语 > 架构决策 > 业务规则 > 自动生成区段 > 说明文档」核对）：
+公开仓库的权威入口（冲突顺序沿用 ADR-0001：代码 > `architecture.md` 自动生成区段 > `design/` > `docs/specs/` 等说明文档；术语以 `docs/GLOSSARY.md` 为唯一权威）：
 
-- 术语与命名：`docs/GLOSSARY.md` 是产品术语和定义的唯一权威。
-- 架构决策：`docs/adr/README.md`（决策索引）。
+- 术语与命名：`docs/GLOSSARY.md`。
+- 架构决策：`docs/adr/README.md`。
 - 业务规则与审核口径：`docs/reference/business-rules.md`。
-- 公开 API 契约与暴露面：`docs/reference/api.md`、`docs/reference/agent-access-exposure-matrix.md`。
+- 公开 API 暴露面基线：`docs/reference/agent-access-exposure-matrix.md`；`docs/reference/api.md` 是与源码同步的快照（冲突时以 `backend` 路由注册与 handler 实现为准）。
+- 设计令牌与 UI 规范：`design/design-system.md`、`design/ui-spec.md`。
 - 架构与配置：`architecture.md` 的自动生成区段以源码为准（见 `docs/adr/0001-document-governance.md`）。
 
 内部协作规则与本地证据不属于公开仓库内容；正文引用的本地文档均标注为「本地证据，未入库」。

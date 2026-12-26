@@ -55,4 +55,4 @@ Go CLI 工具，两个命令：
 
 - 设计规格：`docs/superpowers/specs/2026-06-29-omnicraft-documentation-governance-design.md`（本地证据，未入库）
 - 实施计划：`docs/superpowers/plans/2026-06-29-omnicraft-documentation-governance-implementation.md`（本地证据，未入库）
-- 问题清单：`docs/archive/2026-06-29-consolidated-fix-collection.md`
+- 问题清单：`docs/archive/2026-06-29-consolidated-fix-collection.md`（本地证据，未入库）

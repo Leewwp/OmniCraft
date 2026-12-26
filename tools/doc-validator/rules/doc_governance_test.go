@@ -67,8 +67,20 @@ func TestCheckAuthorityDocsRejectsInternalAgentsAuthorityAndMissingSection(t *te
 		"docs/reference/business-rules.md": "# Rules\n",
 	}, func() {
 		issues := CheckAuthorityDocs()
-		if len(issues) != 2 {
-			t.Fatalf("internal authority issues = %#v, want AGENTS.md rejection and missing file", issues)
+		if len(issues) != 1 || !strings.Contains(issues[0].Message, "internal AGENTS.md") {
+			t.Fatalf("internal authority issues = %#v, want AGENTS.md rejection", issues)
+		}
+	})
+
+	withCrossRefFixture(t, map[string]string{
+		"CONTEXT.md":                       "# Context\n\n## Authority\n\n术语见 `docs/GLOSSARY.md`；决策索引见 `docs/adr/README.md`；业务规则见 `docs/reference/business-rules.md`；说明文字 `not-a-path` 与 `/etc/passwd`。\n",
+		"docs/GLOSSARY.md":                 "# Glossary\n",
+		"docs/adr/README.md":               "# ADR\n",
+		"docs/reference/business-rules.md": "# Rules\n",
+	}, func() {
+		issues := CheckAuthorityDocs()
+		if len(issues) != 1 || !strings.Contains(issues[0].Message, "repository-relative path: /etc/passwd") {
+			t.Fatalf("inline non-path/absolute issues = %#v, want only the absolute path rejection", issues)
 		}
 	})
 
@@ -95,6 +107,9 @@ func TestCheckLocalOnlyRefsRequiresClassificationMarker(t *testing.T) {
 			"见 `docs/working/2026-09-25-census.md`。",
 			"见 `docs/superpowers/specs/design.md`（本地证据，未入库）。",
 			"见 docs/working/2026-09-25-bare-note.md 的说明。",
+			"一行两个引用：`docs/working/a.md`（本地证据，未入库）与 `docs/working/b.md`（本地证据，未入库）。",
+			"一行两个引用但只标一个：`docs/working/c.md` 与 `docs/working/d.md`（本地证据，未入库）。",
+			"见 `docs/archive/old-evidence.md`。",
 			"目录 `docs/working/` 和模板 `docs/working/<label>.json` 是说明，不要求标记。",
 			"```bash",
 			"cat docs/working/2026-09-25-census.md",
@@ -103,14 +118,18 @@ func TestCheckLocalOnlyRefsRequiresClassificationMarker(t *testing.T) {
 		}, "\n"),
 	}, func() {
 		issues := CheckLocalOnlyRefs(CrossRefOptions{})
-		if len(issues) != 2 {
-			t.Fatalf("local-only ref issues = %#v, want exactly two unmarked references", issues)
+		if len(issues) != 4 {
+			t.Fatalf("local-only ref issues = %#v, want four unmarked references", issues)
 		}
-		if !strings.Contains(issues[0].Message, "docs/working/2026-09-25-census.md") {
-			t.Fatalf("unexpected first local-only ref issue: %s", issues[0].Message)
-		}
-		if !strings.Contains(issues[1].Message, "docs/working/2026-09-25-bare-note.md") {
-			t.Fatalf("unexpected second local-only ref issue: %s", issues[1].Message)
+		for i, want := range []string{
+			"docs/working/2026-09-25-census.md",
+			"docs/working/2026-09-25-bare-note.md",
+			"docs/working/c.md",
+			"docs/archive/old-evidence.md",
+		} {
+			if !strings.Contains(issues[i].Message, want) {
+				t.Fatalf("issue[%d] = %s, want reference %s", i, issues[i].Message, want)
+			}
 		}
 	})
 }

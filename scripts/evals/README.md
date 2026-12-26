@@ -65,7 +65,7 @@ tokens/轮 —— DeepSeek 计价 ≈ ¥2–10/全量轮（与调查报告 §2.2
 
 - `judge_calibration.py`（E2）：标注真值 × DeepSeek judge 3 次重跑 + 中文
   prompt 翻转探针，产出一致率/方差/分层偏差（报告见
-  docs/working/2026-09-18-sp22-e2-judge-calibration-report.md）。真值文件
+  docs/working/2026-09-18-sp22-e2-judge-calibration-report.md（本地证据，未入库））。真值文件
   `artifacts/evals/e2-human-labels.json`（模型标注口径，抽检前按该语义解读）。
 - `grid_ablation.py`（E4）：混合权重网格驱动器（rrf_k / bm25+vector 候选数 /
   final_topk / rerank 开关；refusal_threshold 与 chunk_strategy 为 R3/R4 预留
