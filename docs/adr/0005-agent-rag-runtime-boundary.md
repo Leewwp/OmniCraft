@@ -30,7 +30,7 @@ T09 的本地 closure evidence 已复核：63 个 golden cases、34 个本地投
 
 `Research Agent -> Answer Agent` 对照实验未晋升为 Implemented：T09 没有真实 LLM answer-eval 或同一 golden set 的双节点对照结果，无法证明引用正确率、groundedness、relevance、P95、token 成本和工具失败率同时满足晋升条件。当前运行时维持单 Agent + 确定性 RAG；未来只有在补齐真实 provider/生产样本并满足本 ADR 的触发条件后，才重新评估拆分或双节点 workflow。
 
-Evidence: `docs/working/2026-08-19-t144-rag-closure-evidence.md`, `docs/working/2026-08-19-t144-rag-closure-metrics.json`, `docs/working/2026-08-19-t144-rag-closure-raw.txt`.
+Evidence: `docs/working/2026-08-19-t144-rag-closure-evidence.md`（本地证据，未入库）, `docs/working/2026-08-19-t144-rag-closure-metrics.json`（本地证据，未入库）, `docs/working/2026-08-19-t144-rag-closure-raw.txt`（本地证据，未入库）.
 
 ## Revisit Triggers
 

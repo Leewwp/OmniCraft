@@ -144,9 +144,17 @@ func runCheck(diffOnly bool, profile checkProfile) []Issue {
 		for _, i := range tokenIssues {
 			issues = append(issues, Issue{Severity: i.Severity, File: i.File, Message: i.Message})
 		}
+		authorityIssues := rules.CheckAuthorityDocs()
+		for _, i := range authorityIssues {
+			issues = append(issues, Issue{Severity: i.Severity, File: i.File, Message: i.Message})
+		}
 	}
 	crossIssues := rules.CheckCrossRefs(profile.CrossRefs)
 	for _, i := range crossIssues {
+		issues = append(issues, Issue{Severity: i.Severity, File: i.File, Message: i.Message})
+	}
+	localRefIssues := rules.CheckLocalOnlyRefs(profile.CrossRefs)
+	for _, i := range localRefIssues {
 		issues = append(issues, Issue{Severity: i.Severity, File: i.File, Message: i.Message})
 	}
 	if profile.RunExpiryChecks {
