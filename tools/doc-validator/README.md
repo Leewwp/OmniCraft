@@ -42,6 +42,8 @@ The `release` profile excludes only cross-reference debt originating in `docs/ar
 | route sync | architecture.md §3.2 ↔ routes.go |
 | token refs | ui-spec.md tokens ↔ design-system.md definitions |
 | cross refs | File-link validity, scoped by the selected validation profile |
+| authority docs | `CONTEXT.md` `## Authority` must cite existing public authority documents (and must not point at internal-only `AGENTS.md`) |
+| local-only refs | References to `docs/working/` or `docs/superpowers/` in tracked Markdown must carry the 「本地证据，未入库」 marker, because those files never exist in a clean checkout |
 | expired docs | docs/working/ expiry dates |
 
 ## Auto-Generated Sections

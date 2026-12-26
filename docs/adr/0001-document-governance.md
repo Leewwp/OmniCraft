@@ -48,11 +48,11 @@ Go CLI 工具，两个命令：
 
 ### 迁移代价
 - 一次性归档 ~50 份旧文档到 docs/archive/
-- CLAUDE.md 和 AGENTS.md 需要同步更新
+- CLAUDE.md 和 AGENTS.md 需要同步更新（注：二者为内部协作文档，不在公开仓库；公开权威入口见 `CONTEXT.md` 的 Authority 段）
 - architecture.md 首次自动生成需要人工审核
 
 ## 参考
 
-- 设计规格：`docs/superpowers/specs/2026-06-29-omnicraft-documentation-governance-design.md`
-- 实施计划：`docs/superpowers/plans/2026-06-29-omnicraft-documentation-governance-implementation.md`
+- 设计规格：`docs/superpowers/specs/2026-06-29-omnicraft-documentation-governance-design.md`（本地证据，未入库）
+- 实施计划：`docs/superpowers/plans/2026-06-29-omnicraft-documentation-governance-implementation.md`（本地证据，未入库）
 - 问题清单：`docs/archive/2026-06-29-consolidated-fix-collection.md`

@@ -6,10 +6,10 @@
 
 - **列表分页契约（#668）**: 标准列表端点的 page/page_size 解析唯一住所 = `backend/internal/handler/pagination.go` 的 `pageQuery`（page<1→1；page_size<1 或 >100→20 回落）；响应回显生效值。裸 `Query("page")` 解析由 `pagination_gate_test.go` 守门拦截，例外（搜索/Agent 会话/admin trace/parsePositiveInt 家族）在 helper 注释与守门白名单登记理由。
 - **匿名细档限流（#729）**: 匿名公开读端点的 per-IP 令牌桶层，唯一实现 = `backend/internal/middleware/guest_ratelimit.go`（Redis Lua 原子令牌桶，判定/扣量/TTL 单次 EVAL；键 = `ratelimit:guest:{tier}:{ip}`）。覆盖八条 CacheableAnonymousGET 端点（routes.go 经 `guestLimiter(tier)` 接线）；档位名 = 稳定路由模板（见 config.DefaultGuestBuckets），不得含资源 ID 或 query string。双开关连坐：`rate_limit.enabled` 或 `features.guest_rate_limit_enabled` 任一关 = 层关闭且零 Redis 调用；429 走 response.Error 信封 + Retry-After；Redis 故障 fail-open + 节流告警。既有 search/MCP/credential 桶不归此层（阶段二收敛另议）。
-- **错误信封（#669）**: handler 错误响应唯一发送处 = `backend/internal/pkg/response`（Error 系标准形 {code,message[,details]}；CodeOnly 历史 code-only ×10；CaptchaError 验证码错误 ×4 附加 captcha_result:false）。全部 AbortWithStatusJSON。handler 非测试源码新增裸 `gin.H{"code"` 由 `envelope_gate_test.go` 守门拦截；成功 ack（`gin.H{"message"`）合法。码值集与逐点迁移账见 docs/working/2026-09-25-669-envelope-census.md（本地）。
+- **错误信封（#669）**: handler 错误响应唯一发送处 = `backend/internal/pkg/response`（Error 系标准形 {code,message[,details]}；CodeOnly 历史 code-only ×10；CaptchaError 验证码错误 ×4 附加 captcha_result:false）。全部 AbortWithStatusJSON。handler 非测试源码新增裸 `gin.H{"code"` 由 `envelope_gate_test.go` 守门拦截；成功 ack（`gin.H{"message"`）合法。码值集与逐点迁移账见 docs/working/2026-09-25-669-envelope-census.md（本地证据，未入库）。
 
-- 内容发现：推荐流、原创/二创分区、IP 库与 IP 详情页；决策入口见 `docs/GLOSSARY.md` 和 `docs/working/2026-08-04-content-discovery-gap-plan.md`。
-- 内容浏览：所有卡片入口最终复用内容详情浮层，完整详情页保留给直达 URL；媒体集/媒体查看器/连续浏览/相关内容规范见 `docs/superpowers/specs/2026-08-08-omnicraft-media-experience-design.md`；路由决策见 `docs/working/2026-07-25-wayfinder-ticket-content-modal-routing.md`。
+- 内容发现：推荐流、原创/二创分区、IP 库与 IP 详情页；决策入口见 `docs/GLOSSARY.md` 和 `docs/working/2026-08-04-content-discovery-gap-plan.md`（本地证据，未入库）。
+- 内容浏览：所有卡片入口最终复用内容详情浮层，完整详情页保留给直达 URL；媒体集/媒体查看器/连续浏览/相关内容规范见 `docs/superpowers/specs/2026-08-08-omnicraft-media-experience-design.md`；路由决策见 `docs/working/2026-07-25-wayfinder-ticket-content-modal-routing.md`（本地证据，未入库）。
 - Web Agent：顶部导航进入受保护的 `/agent` 全页工作台，全站搜索保持关键词职责；见 `docs/adr/0003-web-agent-dedicated-workspace.md`。
 - Agent 工作台编排：Agent 工作台内部负责会话上下文、工具策略、流式事件顺序和受控任务协同；不直接拥有发布辅助、合规检测或会话历史的数据访问实现。一次问答的服务端周期见「回答回合」。
 - Agent 会话历史：Agent 会话的创建与续写、消息持久化、标题与置顶管理的事实源；列表、读取与删除属于独立的历史查询职责。
@@ -17,8 +17,8 @@
 - 发布辅助：面向创作者工作室发布表单的标题、描述、分类和标签建议能力；Agent 工作台只能通过受控工具 seam 调用，不拥有其 Provider 细节。
 - 合规检测：面向发布流程的文本/媒体安全检查能力；属于内容发布规则，不属于 Agent 工作台会话编排。
 - 站内内容问答：面向 OmniCraft 已发布内容的 RAG 能力；内容、标签、IP 与来源关系属于社区内容域，Markdown 仅是本地导入适配器，不构成独立知识库产品。
-- 社区互动：用户资料浮层、私信聊天浮层和冷启动私信共享消息事实源；详细规则见 `docs/superpowers/specs/2026-06-29-omnicraft-community-features-design.md` §1。
-- 内容审核：AI 审核（阿里云 Green）与人工判官双轨；术语见下方 Language 的"扫描结果回调 / 审核结果处理"分化，契约事实见 `docs/working/2026-08-08-aliyun-content-safety-callback-research.md`。
+- 社区互动：用户资料浮层、私信聊天浮层和冷启动私信共享消息事实源；详细规则见 `docs/superpowers/specs/2026-06-29-omnicraft-community-features-design.md` §1（本地证据，未入库）。
+- 内容审核：AI 审核（阿里云 Green）与人工判官双轨；术语见下方 Language 的"扫描结果回调 / 审核结果处理"分化，契约事实见 `docs/working/2026-08-08-aliyun-content-safety-callback-research.md`（本地证据，未入库）。
 
 ## Language
 
@@ -58,4 +58,12 @@
 
 ## Authority
 
-权威冲突顺序与任务来源以根目录 `AGENTS.md` 为准；架构决策索引见 `docs/adr/README.md`。
+公开仓库的权威入口（冲突时按「术语 > 架构决策 > 业务规则 > 自动生成区段 > 说明文档」核对）：
+
+- 术语与命名：`docs/GLOSSARY.md` 是产品术语和定义的唯一权威。
+- 架构决策：`docs/adr/README.md`（决策索引）。
+- 业务规则与审核口径：`docs/reference/business-rules.md`。
+- 公开 API 契约与暴露面：`docs/reference/api.md`、`docs/reference/agent-access-exposure-matrix.md`。
+- 架构与配置：`architecture.md` 的自动生成区段以源码为准（见 `docs/adr/0001-document-governance.md`）。
+
+内部协作规则与本地证据不属于公开仓库内容；正文引用的本地文档均标注为「本地证据，未入库」。
