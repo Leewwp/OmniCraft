@@ -6,7 +6,7 @@
 
 > **产品定位（2026-07-16 确认）**：Web Agent 是作品集和上线版本的核心能力，负责公开内容发现、带引用问答、使用指导和用户确认后的发布建议；Desktop Agent 负责受控下载与本地配置。两端共享 Provider、预算、追踪和安全原则，但不追求功能对称。
 > **发布范围**：优先完成自然语言检索/问答、来源引用、使用指导、上传/发布建议、限流预算、评测和失败降级。内容初审辅助保留，但不能挤占用户侧检索问答闭环。
-> 详细产品化规则以 `docs/superpowers/specs/2026-07-16-omnicraft-dual-surface-agent-productization-design.md` 为准。
+> 详细产品化规则以 `docs/superpowers/specs/2026-07-16-omnicraft-dual-surface-agent-productization-design.md`（本地证据，未入库）为准。
 
 ### 11.1 设计原则
 

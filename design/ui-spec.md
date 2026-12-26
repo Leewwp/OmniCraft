@@ -694,7 +694,7 @@ interface AgentFollowUpChipsProps {
 
 ## Page: /ips IP 库
 
-**批准来源**: P-01 方案 B（Indigo 精修），`docs/working/2026-07-25-ui-prototype-review.md` §3 / §6.3 / §7。
+**批准来源**: P-01 方案 B（Indigo 精修），`docs/working/2026-07-25-ui-prototype-review.md`（本地证据，未入库）§3 / §6.3 / §7。
 
 **页面与工具栏**
 - 主容器最大宽度 1440px；移动 gutter 16px，桌面 gutter 24px。标题使用 24px semibold，说明 14px，结果总数使用 12px Indigo 柔和药丸。

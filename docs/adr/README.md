@@ -12,3 +12,4 @@
 | 0003 | web-agent-dedicated-workspace | accepted | 2026-07-26 |
 | 0004 | media-experience-paradigm | accepted | 2026-08-08 |
 | 0005 | agent-rag-runtime-boundary | accepted | 2026-08-11 |
+| 0006 | guest-agent-limited-anonymous-surface | accepted | 2026-10-09 |

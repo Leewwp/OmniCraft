@@ -1,6 +1,6 @@
 # OmniCraft 业务规则参考
 
-> **来源**：2026-07-23 文档瘦身从 `AGENTS.md`「关键业务规则」章节原样抽取。
+> **来源**：2026-07-23 文档瘦身从内部协作文档 `AGENTS.md`「关键业务规则」章节原样抽取（`AGENTS.md` 不随公开仓库发布，本文件为公开规则快照）。
 > **用法**：实现某子系统前，必须先完整阅读本文件对应小节。检索方式：
 > `grep -A 40 "### 信誉分体系" docs/reference/business-rules.md`。
 > **覆盖范围**：信誉分体系、原创区内容分类、原创/二创来源联动、文件上传、内容下载、
@@ -246,7 +246,7 @@
 - `agent.web_agent_enabled` 仓库默认保持 `false`；真实 Provider、原子限流/预算、引用评测、错误降级和浏览器证据通过后，生产配置才可开启。
 - 当前 Tauri HMAC + WebView 直接文件命令属于禁用原型，不是可发布能力。D-02～D-05 与 R-02 未完成前必须保持 `features.desktop_deploy_enabled=false`，不得宣传客户端 Agent 可执行本地下载/配置。
 - Desktop 发布后也只能执行 Ed25519 验签后的严格动作 schema；WebView/LLM 不得直接调用文件原语，敏感写/移动必须原生二次确认。
-- 详细设计：`docs/superpowers/specs/2026-07-16-omnicraft-dual-surface-agent-productization-design.md`。
+- 详细设计：`docs/superpowers/specs/2026-07-16-omnicraft-dual-surface-agent-productization-design.md`（本地证据，未入库）。
 
 ### 游客 Agent 匿名面（#854，2026-10-09；ADR 0006 为授权边界真源）
 
