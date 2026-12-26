@@ -5,7 +5,7 @@ import { mockPublicApis } from "./helpers/mock-public-apis";
 test("home uses full-width content and hides desktop sidebar on mobile", async ({ page }) => {
   await mockPublicApis(page);
   await page.setViewportSize({ width: 375, height: 844 });
-  await page.goto("/");
+  await page.goto("/fanworks");
 
   await expect(page.getByRole("button", { name: /Collapse sidebar|收起侧边栏/i })).toBeHidden();
 

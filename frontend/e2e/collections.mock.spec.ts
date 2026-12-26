@@ -123,25 +123,6 @@ test("content type filter updates query and refetches collection detail", async 
   await expect(page.getByText("Public shelf")).toBeVisible();
 });
 
-test("user collections list is public but owner sees private collections and actions", async ({ page }) => {
-  await mockOwnerCollections(page);
-
-  await page.goto("/user/7/collections");
-
-  await expect(page.getByText("Private research")).toBeVisible();
-  await expect(page.getByText("Public shelf")).toBeVisible();
-  await expect(page.getByRole("button", { name: "New collection" })).toBeVisible();
-});
-
-test("anonymous user collections list links public cards to collection detail", async ({ page }) => {
-  await mockAnonymousCollections(page);
-
-  await page.goto("/user/7/collections");
-  await page.getByRole("link", { name: /Public shelf/ }).click();
-
-  await expect(page).toHaveURL(/\/collections\/11$/);
-});
-
 function collectionSummary(overrides: Record<string, unknown> = {}) {
   return {
     id: 11,

@@ -95,7 +95,10 @@ test("mocked fanwork publish payload includes IP and source original IDs before 
   await page.getByPlaceholder("Search original content title...").fill("Original");
   await page.getByRole("option", { name: /Original Lightcone/ }).click();
 
-  await page.getByPlaceholder("Enter body content (Markdown)...").fill("A repaired fanwork submission.");
+  await page.locator(".ProseMirror").click();
+  await page.keyboard.type("A repaired fanwork submission.");
+  await expect(page.locator(".ProseMirror")).toContainText("A repaired fanwork submission.");
+  await page.waitForTimeout(700);
   await page.getByRole("button", { name: /^Publish$/i }).click();
 
   await expect.poll(() => contentCreates.length).toBe(1);

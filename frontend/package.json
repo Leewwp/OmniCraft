@@ -14,6 +14,7 @@
     "lint:ui": "node scripts/ui-governance/run-all.mjs",
     "test": "node scripts/run-tests.mjs unit",
     "test:unit": "node scripts/run-tests.mjs unit",
+    "test:registry": "node scripts/check-test-registry.mjs",
     "test:contracts": "playwright test --config=playwright.mocked.config.ts",
     "test:cross-stack": "playwright test --config=playwright.cross-stack.config.ts",
     "test:e2e": "npm run test:cross-stack",

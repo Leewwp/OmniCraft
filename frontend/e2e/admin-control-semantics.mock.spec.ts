@@ -206,9 +206,9 @@ test("mocked admin filters and category numeric-like fields use deliberate contr
   await page.getByLabel(/Zone|鍒嗗尯/i).selectOption("fanwork");
   await expect(page.getByLabel(/Sort/i)).toHaveAttribute("type", "text");
   await expect(page.getByLabel(/Sort/i)).toHaveAttribute("inputmode", "numeric");
-  await page.getByRole("textbox", { name: "Hottest" }).fill("Fanwork child");
-  await page.getByRole("textbox", { name: "Recommended", exact: true }).fill("Fanwork child");
-  await page.getByRole("textbox", { name: "recommended", exact: true }).fill("fanwork-child");
+  await page.getByLabel(/Chinese Name/i).fill("Fanwork child");
+  await page.getByLabel(/English Name/i).fill("Fanwork child");
+  await page.getByLabel(/^Slug$/i).fill("fanwork-child");
   await page.getByRole("button", { name: /^Create$/i }).click();
   await expect.poll(() => categoryCreates.length).toBe(1);
   expect(categoryCreates[0]).toMatchObject({ zone: "fanwork", parent_id: null });
