@@ -43,7 +43,7 @@ async function mockMessagesSession(page: Page) {
     }),
   );
 
-  await mockApiRoute(page, "**/api/v1/notifications", (route) =>
+  await mockApiRoute(page, "**/api/v1/notifications?**", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -70,6 +70,6 @@ test("message center renders broadcast notifications with title and Markdown", a
   await page.goto("/messages");
 
   await expect(page.getByText("Maintenance window")).toBeVisible();
-  await expect(page.getByText("Broadcast").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Broadcast/i }).first()).toBeVisible();
   await expect(page.locator("strong", { hasText: "Downtime" })).toBeVisible();
 });
