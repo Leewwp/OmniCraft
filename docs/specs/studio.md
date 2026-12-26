@@ -179,6 +179,7 @@
 | 旧路由 | 新路由 | 处理方式 |
 |--------|--------|---------|
 | `/publish` | `/studio/publish/original` | 301 重定向 |
+| `/studio` | `/studio/publish/original` | 301 重定向 |
 | `/dashboard` | `/studio/overview` | 301 重定向 |
 | `/dashboard/contents` | `/studio/contents` | 301 重定向 |
 | `/dashboard/pr-requests` | `/studio/pr-requests` | 301 重定向 |

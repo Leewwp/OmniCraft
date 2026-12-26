@@ -39,6 +39,15 @@ const nextConfig: NextConfig = {
         destination: '/user/:userId?tab=collections',
         statusCode: 301,
       },
+      // 旧工作台 / 仪表盘路由迁移对照（docs/reference/business-rules.md、
+      // docs/specs/studio.md §13.5）：redirect 桩页面删除后由配置统一承接。
+      { source: '/publish', destination: '/studio/publish/original', statusCode: 301 },
+      { source: '/studio', destination: '/studio/publish/original', statusCode: 301 },
+      { source: '/dashboard', destination: '/studio/overview', statusCode: 301 },
+      { source: '/dashboard/contents', destination: '/studio/contents', statusCode: 301 },
+      { source: '/dashboard/pr-requests', destination: '/studio/pr-requests', statusCode: 301 },
+      { source: '/dashboard/contributors', destination: '/studio/contributors', statusCode: 301 },
+      { source: '/dashboard/tag-suggestions', destination: '/studio/tag-suggestions', statusCode: 301 },
     ];
   },
   // ExcelJS 的 xlsx 读取依赖 unzipper 0.12.5（zip-slip 修复版）。其

@@ -148,7 +148,6 @@ app/
 │   │   └── tag-groups/page.tsx      # 标签组管理
 │   ├── studio/                      # 创作者工作室（统一发布 + 数据看板 + 协作管理）
 │   │   ├── layout.tsx               # 共享布局：可折叠侧边栏 + 主内容区
-│   │   ├── page.tsx                 # 默认重定向 → publish/original
 │   │   ├── publish/
 │   │   │   ├── original/page.tsx    # 发布原创（内容类型选择 → 发布表单）
 │   │   │   └── fanwork/page.tsx     # 发布二创（内容类型选择 → 发布表单）
@@ -161,13 +160,7 @@ app/
 │   │   ├── pr-requests/page.tsx     # 协同申请管理
 │   │   ├── contributors/page.tsx    # 贡献者管理
 │   │   └── tag-suggestions/page.tsx # 标签建议审核
-│   ├── publish/page.tsx             # ⚠️ 已废弃 → 重定向 /studio/publish/original
-│   ├── dashboard/                   # ⚠️ 已废弃 → 重定向 /studio/overview
-│   │   ├── page.tsx                 #   保留重定向，内容迁移至 /studio/*
-│   │   ├── contents/page.tsx
-│   │   ├── pr-requests/page.tsx
-│   │   ├── contributors/page.tsx
-│   │   └── tag-suggestions/page.tsx
+│   ├── (redirects)                  # /publish、/studio、/dashboard* 无页面文件，由 next.config.ts 301 重定向至 /studio/*
 │   ├── judge/                       # 赛博判官
 │   │   ├── exam/page.tsx            # 资质考核
 │   │   └── queue/page.tsx           # 待审内容队列
